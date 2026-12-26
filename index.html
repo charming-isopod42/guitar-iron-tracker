@@ -93,6 +93,38 @@
         <div id="heatmap-grid" class="flex gap-1 overflow-x-auto pb-2"></div>
       </div>
 
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-3">
+            <h2 id="cal-month-label" class="text-base font-bold text-slate-100 min-w-[160px]">Month Year</h2>
+            <div class="flex items-center gap-1">
+              <button onclick="changeCalMonth(-1)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs transition">&larr; Prev</button>
+              <button onclick="goToCalToday()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs transition">Today</button>
+              <button onclick="changeCalMonth(1)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs transition">Next &rarr;</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Guitar (To Come)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Musc (To Come)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500/80 inline-block"></span> Done</span>
+          </div>
+        </div>
+        <!-- Weekday Headers -->
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 uppercase mb-1">
+          <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+        <!-- Calendar Grid -->
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1"></div>
+      </div>
+
+      <!-- Selected Day Details -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="cal-selected-title" class="text-sm font-semibold text-slate-200">Select a day to view tasks</h3>
+        </div>
+        <div id="cal-selected-list" class="space-y-2 text-sm"></div>
+      </div>
+
       <!-- Upcoming Queue -->
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
         <div class="flex items-center justify-between mb-4">
@@ -103,6 +135,7 @@
       </div>
     </section>
 
+    
     <!-- PLAN TAB -->
     <section id="view-plan" class="hidden space-y-6">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
@@ -129,7 +162,10 @@
         <!-- Metronome -->
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
           <div>
-            <h2 class="text-sm font-semibold text-slate-200 mb-3">Metronome</h2>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-slate-200">Metronome</h2>
+              <span id="metro-timer-display" class="font-mono text-xs px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-amber-300 tabular-nums">00:00</span>
+            </div>
             <div class="flex items-center justify-center gap-3 my-4">
               <div id="beat-0" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
               <div id="beat-1" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
@@ -145,6 +181,15 @@
           <div class="flex gap-2 mt-4">
             <button id="metro-toggle" onclick="toggleMetronome()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Start</button>
             <button onclick="useMetroBpm()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">Use BPM</button>
+          </div>
+          <!-- Metronome Usage Log -->
+          <div class="mt-4 pt-3 border-t border-slate-800">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Metronome Sessions</span>
+              <button type="button" onclick="clearMetroLog()" class="text-[10px] text-slate-500 hover:text-rose-400">Clear</button>
+            </div>
+            <div id="metro-run-status" class="text-[11px] text-amber-300/90 mb-1.5 hidden"></div>
+            <div id="metro-usage-log" class="space-y-1 max-h-36 overflow-y-auto text-[11px]"></div>
           </div>
         </div>
 
@@ -185,6 +230,49 @@
 
     <!-- MUSCULATION TAB -->
     <section id="view-musculation" class="hidden space-y-6">
+
+      <!-- Exercise Instructions / Form Guide -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-slate-200">Exercise Instructions &amp; Form Cues (HSPU Progression)</h2>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 uppercase font-semibold">Quick Guide</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">1. Pike Push-Ups (Floor)</p>
+            <p class="text-slate-300">Start in an inverted "V" with hips high. Lower your head <em>slightly forward</em> of your hands (making a triangle), elbows tucked ~45&deg;, then press straight back up.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">2. Clean / Diamond Push-Ups</p>
+            <p class="text-slate-300">Keep body in one rigid line (glutes squeezed, no hip sag). Chest touches the floor and press to full lockout. For Diamonds, bring thumbs and index fingers together.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">3. Hollow Body Hold</p>
+            <p class="text-slate-300">Lie on your back, glue your lower back flat to the floor, lift shoulders and legs slightly. Tuck knees if your back arches—replaces painful planks.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">4. Plank Shoulder Taps</p>
+            <p class="text-slate-300">High plank with feet wide. Tap one hand to the opposite shoulder slowly with zero hip sway. Keeps shoulders and core stable under single-arm load.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">5. Elevated Pike Push-Ups</p>
+            <p class="text-slate-300">Feet on a sturdy chair/sofa, torso as vertical as possible. Same triangle path as floor pikes—more bodyweight shifts onto your shoulders.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">6. Chest-to-Wall Hold</p>
+            <p class="text-slate-300">Walk feet up the wall until close and vertical. Tuck ribs, squeeze glutes, and push tall through your shoulders. Step/walk down with control.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">7. Wall HSPU Negatives</p>
+            <p class="text-slate-300">From a wall handstand, lower your head slowly (3–5 s) to a folded towel/pillow slightly ahead of your hands. Step down safely and reset.</p>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-3 space-y-1">
+            <p class="font-semibold text-emerald-400">8. Grip Force Trainer (Finisher)</p>
+            <p class="text-slate-300">Always do this <em>after</em> pressing so forearms stay fresh. Squeeze fully, hold 1–2 s at the top, and release slowly under control.</p>
+          </div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
           <h2 class="text-sm font-semibold text-slate-200 mb-3">Log Workout Set</h2>
@@ -320,9 +408,17 @@
     let state = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
     let activePlanId = null;
     let selectedEffort = 'Solid';
+    const METRO_LOG_KEY = 'gm_metro_usage_v1';
     let audioCtx = null;
     let metroTimer = null;
     let metroBeat = 0;
+    let metroStartTime = null;
+    let metroStartBpm = null;
+    let metroSecondsTimer = null;
+    let metroUsageLog = [];
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+    let calSelectedDate = null;
 
     function todayISO() {
       return new Date().toISOString().split('T')[0];
@@ -526,9 +622,111 @@
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.start(); osc.stop(audioCtx.currentTime + 0.05);
     }
+    function loadMetroLog() {
+      try {
+        const raw = localStorage.getItem(METRO_LOG_KEY);
+        metroUsageLog = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(metroUsageLog)) metroUsageLog = [];
+      } catch { metroUsageLog = []; }
+    }
+
+    function saveMetroLog() {
+      localStorage.setItem(METRO_LOG_KEY, JSON.stringify(metroUsageLog));
+      renderMetroUsageLog();
+    }
+
+    function formatDateTimeLocal(ms) {
+      const d = new Date(ms);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatDurationSec(sec) {
+      const s = Math.max(1, Math.round(sec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      if (m === 0) return `${rem}s`;
+      return `${m}m ${rem}s`;
+    }
+
+    function applyMetroToLogForm(entry) {
+      const dateStr = entry.startIsoDate || todayISO();
+      const mins = Math.max(1, Math.round(entry.durationSec / 60));
+      document.getElementById('g-date').value = dateStr;
+      document.getElementById('g-bpm').value = entry.bpm;
+      document.getElementById('g-mins').value = mins;
+      const prevNote = document.getElementById('g-notes').value.trim();
+      const tag = `Metronome ${entry.startLabel} (${formatDurationSec(entry.durationSec)})`;
+      document.getElementById('g-notes').value = prevNote ? `${prevNote} | ${tag}` : tag;
+      document.getElementById('g-song').focus();
+    }
+
+    function clearMetroLog() {
+      metroUsageLog = [];
+      saveMetroLog();
+    }
+
+    function renderMetroUsageLog() {
+      const el = document.getElementById('metro-usage-log');
+      if (!el) return;
+      if (metroUsageLog.length === 0) {
+        el.innerHTML = '<p class="text-slate-500">No metronome runs logged yet.</p>';
+        return;
+      }
+      el.innerHTML = metroUsageLog.slice(0, 8).map((entry, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950/80 border border-slate-800 rounded px-2 py-1.5">
+          <div class="min-w-0">
+            <div class="text-slate-200 font-medium truncate">${entry.startLabel}</div>
+            <div class="text-slate-400">${formatDurationSec(entry.durationSec)} &bull; ${entry.bpm} BPM</div>
+          </div>
+          <button type="button" onclick="applyMetroToLogForm(metroUsageLog[${idx}])" class="shrink-0 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] font-semibold">
+            Use
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function formatTimerMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function updateMetroTimerDisplay() {
+      const el = document.getElementById('metro-timer-display');
+      if (!el) return;
+      if (!metroStartTime) {
+        el.textContent = '00:00';
+        return;
+      }
+      el.textContent = formatTimerMMSS((Date.now() - metroStartTime) / 1000);
+    }
+
+    function startMetroSecondsTimer() {
+      stopMetroSecondsTimer();
+      updateMetroTimerDisplay();
+      metroSecondsTimer = setInterval(updateMetroTimerDisplay, 250);
+    }
+
+    function stopMetroSecondsTimer() {
+      if (metroSecondsTimer) {
+        clearInterval(metroSecondsTimer);
+        metroSecondsTimer = null;
+      }
+      updateMetroTimerDisplay();
+    }
+
     function startMetronome() {
       const bpm = parseInt(document.getElementById('metro-bpm').value) || 120;
       metroBeat = 0;
+      metroStartTime = Date.now();
+      metroStartBpm = bpm;
+      const statusEl = document.getElementById('metro-run-status');
+      statusEl.textContent = `Running since ${formatDateTimeLocal(metroStartTime)} (${bpm} BPM)`;
+      statusEl.classList.remove('hidden');
+      startMetroSecondsTimer();
+
       const tick = () => {
         for (let i = 0; i < 4; i++) {
           const dot = document.getElementById('beat-' + i);
@@ -546,6 +744,26 @@
     function stopMetronome() {
       clearInterval(metroTimer);
       metroTimer = null;
+      if (metroStartTime) {
+        const now = Date.now();
+        const durationSec = (now - metroStartTime) / 1000;
+        const startDate = new Date(metroStartTime);
+        const pad = n => String(n).padStart(2, '0');
+        const startIsoDate = `${startDate.getFullYear()}-${pad(startDate.getMonth() + 1)}-${pad(startDate.getDate())}`;
+        metroUsageLog.unshift({
+          startMs: metroStartTime,
+          startIsoDate,
+          startLabel: formatDateTimeLocal(metroStartTime),
+          durationSec,
+          bpm: metroStartBpm || (parseInt(document.getElementById('metro-bpm').value) || 120)
+        });
+        metroStartTime = null;
+        metroStartBpm = null;
+        saveMetroLog();
+      }
+      stopMetroSecondsTimer();
+      const statusEl = document.getElementById('metro-run-status');
+      statusEl.classList.add('hidden');
       document.getElementById('metro-toggle').textContent = 'Start';
       for (let i = 0; i < 4; i++) document.getElementById('beat-' + i).className = 'w-4 h-4 rounded-full bg-slate-800 border border-slate-700';
     }
@@ -772,7 +990,159 @@
         : entries.map(([ex, val]) => `<div class="flex items-center justify-between border-b border-slate-800/60 pb-1.5"><span class="text-slate-300">${ex}</span><span class="text-emerald-400 font-semibold">${val} kg</span></div>`).join('');
     }
 
+    
+    function changeCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderCalendar();
+    }
+
+    function goToCalToday() {
+      const now = new Date();
+      calYear = now.getFullYear();
+      calMonth = now.getMonth();
+      calSelectedDate = todayISO();
+      renderCalendar();
+    }
+
+    function selectCalDate(iso) {
+      calSelectedDate = iso;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+      document.getElementById('cal-month-label').textContent = `${monthNames[calMonth]} ${calYear}`;
+
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(calYear, calMonth, 1);
+      // Monday-first offset: Sun(0) -> 6, Mon(1) -> 0, ...
+      const startOffset = (firstDay.getDay() + 6) % 7;
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const today = todayISO();
+      if (!calSelectedDate) calSelectedDate = today;
+
+      // Blank cells before the 1st
+      for (let i = 0; i < startOffset; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'min-h-[76px] rounded-lg bg-slate-950/30 border border-slate-800/30';
+        grid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const mm = String(calMonth + 1).padStart(2, '0');
+        const dd = String(day).padStart(2, '0');
+        const iso = `${calYear}-${mm}-${dd}`;
+
+        const upcoming = state.plannedSessions.filter(p => !p.done && p.date === iso);
+        const doneG = state.guitarLogs.filter(g => g.date === iso);
+        const doneW = state.workoutLogs.filter(w => w.date === iso);
+        const donePlans = state.plannedSessions.filter(p => p.done && p.date === iso);
+        const doneCount = doneG.length + doneW.length + donePlans.filter(dp => !doneG.some(g => g.song === dp.title) && !doneW.some(w => w.exercise === dp.title)).length;
+
+        const isToday = iso === today;
+        const isSelected = iso === calSelectedDate;
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.onclick = () => selectCalDate(iso);
+        cell.className = [
+          'min-h-[76px] p-1.5 rounded-lg border text-left flex flex-col justify-between transition',
+          isSelected ? 'bg-slate-800 border-amber-400 ring-1 ring-amber-400/50' : 'bg-slate-950/70 border-slate-800 hover:border-slate-600',
+          isToday && !isSelected ? 'border-indigo-500/70' : ''
+        ].join(' ');
+
+        const badges = [];
+        upcoming.forEach(p => {
+          const color = p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+          badges.push(`<div class="truncate text-[10px] px-1 py-0.5 rounded border ${color}">${p.title}</div>`);
+        });
+        if (doneCount > 0) {
+          badges.push(`<div class="truncate text-[10px] px-1 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-medium">&check; ${doneCount} done</div>`);
+        }
+
+        const dayNumClass = isToday
+          ? 'text-[11px] font-bold text-indigo-300 bg-indigo-500/20 px-1.5 py-0.5 rounded'
+          : 'text-[11px] font-semibold text-slate-300';
+
+        cell.innerHTML = `
+          <div class="flex items-center justify-between w-full mb-1">
+            <span class="${dayNumClass}">${day}</span>
+          </div>
+          <div class="space-y-1 w-full overflow-hidden">
+            ${badges.slice(0, 3).join('')}
+            ${badges.length > 3 ? `<div class="text-[9px] text-slate-400 pl-0.5">+${badges.length - 3} more</div>` : ''}
+          </div>
+        `;
+        grid.appendChild(cell);
+      }
+
+      // Render selected day details
+      const titleEl = document.getElementById('cal-selected-title');
+      const listEl = document.getElementById('cal-selected-list');
+      titleEl.textContent = `Tasks & Logs for ${calSelectedDate}`;
+
+      const selUpcoming = state.plannedSessions.filter(p => !p.done && p.date === calSelectedDate);
+      const selDoneG = state.guitarLogs.filter(g => g.date === calSelectedDate);
+      const selDoneW = state.workoutLogs.filter(w => w.date === calSelectedDate);
+
+      if (selUpcoming.length === 0 && selDoneG.length === 0 && selDoneW.length === 0) {
+        listEl.innerHTML = '<p class="text-xs text-slate-500">No tasks planned or logged on this date.</p>';
+        return;
+      }
+
+      const rows = [];
+      selUpcoming.forEach(p => {
+        const badgeColor = p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300';
+        rows.push(`
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2">
+            <div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded ${badgeColor} uppercase font-semibold mr-2">To Come &bull; ${p.type}</span>
+              <span class="font-medium text-slate-100">${p.title}</span>
+              ${p.target ? `<span class="text-xs text-slate-400 ml-2">${p.target}</span>` : ''}
+              <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">+${p.reward || 0} XP</span>
+            </div>
+            <button onclick="openDoneModal('${p.id}')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-md">Mark Done</button>
+          </div>
+        `);
+      });
+
+      selDoneG.forEach(g => {
+        rows.push(`
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/40 border border-sky-900/50 rounded-lg px-3 py-2">
+            <div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 uppercase font-semibold mr-2">&check; Done &bull; Guitar</span>
+              <span class="font-medium text-slate-200">${g.song}</span>
+              <span class="text-xs text-slate-400 ml-2">${g.bpm} BPM &bull; ${g.minutes} min</span>
+              <span class="ml-2 text-[11px] text-indigo-300 font-semibold">+${g.reward || 0} XP</span>
+            </div>
+            ${g.notes ? `<span class="text-xs text-slate-400">${g.notes}</span>` : ''}
+          </div>
+        `);
+      });
+
+      selDoneW.forEach(w => {
+        rows.push(`
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/40 border border-sky-900/50 rounded-lg px-3 py-2">
+            <div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 uppercase font-semibold mr-2">&check; Done &bull; Musculation</span>
+              <span class="font-medium text-slate-200">${w.exercise}</span>
+              <span class="text-xs text-slate-400 ml-2">${w.sets}&times;${w.reps} @ ${w.weight} kg</span>
+              <span class="ml-2 text-[11px] text-indigo-300 font-semibold">+${w.reward || 0} XP</span>
+            </div>
+            ${w.notes ? `<span class="text-xs text-slate-400">${w.notes}</span>` : ''}
+          </div>
+        `);
+      });
+
+      listEl.innerHTML = rows.join('');
+    }
+
     function renderAll() {
+      renderCalendar();
       renderOverview();
       renderPlan();
       renderGuitar();
@@ -780,6 +1150,8 @@
     }
 
     loadState();
+    loadMetroLog();
+    renderMetroUsageLog();
     ['plan-date', 'g-date', 'w-date'].forEach(id => { document.getElementById(id).value = todayISO(); });
     renderAll();
   </script>
