@@ -1,2565 +1,711 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Riff & Iron — Guitar & Musculation Progress Tracker</title>
-  <!-- Tailwind CSS -->
+  <title>Guitar & Musculation Tracker</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Chart.js for Progress Visualization -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            gh: {
-              bg: '#0d1117',
-              surface: '#161b22',
-              surfaceHover: '#1f242c',
-              border: '#30363d',
-              text: '#e6edf3',
-              muted: '#8b949e',
-            },
-            guitar: {
-              DEFAULT: '#f59e0b',
-              dark: '#b45309',
-              glow: 'rgba(245, 158, 11, 0.15)',
-            },
-            iron: {
-              DEFAULT: '#10b981',
-              dark: '#047857',
-              glow: 'rgba(16, 185, 129, 0.15)',
-            },
-            both: {
-              DEFAULT: '#06b6d4',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
   <style>
-    body {
-      background-color: #0d1117;
-      color: #e6edf3;
-      font-family: 'Inter', sans-serif;
-    }
-    /* Custom scrollbar for dark studio look */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0d1117;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #30363d;
-      border-radius: 4px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #484f58;
-    }
-    /* Metronome beat pulse animation */
-    @keyframes beatPulse {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.18); }
-      100% { transform: scale(1); }
-    }
-    .beat-active {
-      animation: beatPulse 0.15s ease-out;
-    }
-    /* Range slider custom styling */
-    input[type=range] {
-      accent-color: #f59e0b;
-    }
+    body { background-color: #0f172a; color: #f1f5f9; font-family: system-ui, -apple-system, sans-serif; }
+    .heatmap-cell { width: 14px; height: 14px; border-radius: 3px; }
+    .tab-btn.active { background-color: #1e293b; color: #f8fafc; border-bottom: 2px solid #f59e0b; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
-
-  <!-- Toast Notification Banner -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
-    <div id="toastContent" class="flex items-center gap-3 px-4 py-3 rounded-xl border border-gh-border bg-gh-surface shadow-2xl text-sm font-medium">
-      <span id="toastIcon"></span>
-      <span id="toastMessage">Saved!</span>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-20 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-emerald-500 flex items-center justify-center font-bold text-slate-950">G&amp;M</div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">Guitar &amp; Musculation Tracker</h1>
+          <p class="text-xs text-slate-400">Local-first &bull; Zero backend &bull; Import JSON to restore</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openSyncModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">
+          Sync / Backup JSON
+        </button>
+      </div>
     </div>
-  </div>
+    <!-- Tabs -->
+    <nav class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto text-sm">
+      <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn active px-4 py-2 text-slate-400 hover:text-slate-100 transition whitespace-nowrap">Overview</button>
+      <button onclick="switchTab('plan')" id="tab-plan" class="tab-btn px-4 py-2 text-slate-400 hover:text-slate-100 transition whitespace-nowrap flex items-center gap-2">
+        Plan <span id="plan-badge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-500/20 text-amber-300 font-semibold">0</span>
+      </button>
+      <button onclick="switchTab('guitar')" id="tab-guitar" class="tab-btn px-4 py-2 text-slate-400 hover:text-slate-100 transition whitespace-nowrap">Guitar</button>
+      <button onclick="switchTab('musculation')" id="tab-musculation" class="tab-btn px-4 py-2 text-slate-400 hover:text-slate-100 transition whitespace-nowrap">Musculation</button>
+    </nav>
+  </header>
 
-  <!-- Confirmation Modal (Replaces native confirm()) -->
-  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-2xl bg-gh-surface border border-gh-border p-6 shadow-2xl">
-      <h3 id="confirmTitle" class="text-lg font-bold text-white mb-2">Confirm Action</h3>
-      <p id="confirmBody" class="text-sm text-gh-muted mb-6">Are you sure you want to proceed?</p>
-      <div class="flex justify-end gap-3">
-        <button id="confirmCancelBtn" class="px-4 py-2 rounded-lg border border-gh-border text-sm font-medium text-gh-text hover:bg-gh-surfaceHover transition">
-          Cancel
-        </button>
-        <button id="confirmOkBtn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">
-          Confirm
-        </button>
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
+
+    <!-- OVERVIEW TAB -->
+    <section id="view-overview" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase tracking-wider">Active Streak</p>
+          <p class="text-3xl font-bold mt-1 text-slate-100"><span id="stat-streak">0</span> <span class="text-sm font-normal text-slate-400">days</span></p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase tracking-wider">Guitar (Last 7 Days)</p>
+          <p class="text-3xl font-bold mt-1 text-amber-400"><span id="stat-guitar-mins">0</span> <span class="text-sm font-normal text-slate-400">min</span></p>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <p class="text-xs text-slate-400 uppercase tracking-wider">Musculation (Last 7 Days)</p>
+          <p class="text-3xl font-bold mt-1 text-emerald-400"><span id="stat-tonnage">0</span> <span class="text-sm font-normal text-slate-400">kg</span></p>
+        </div>
+      </div>
+
+      <!-- Heatmap -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-sm font-semibold text-slate-200">16-Week Activity Heatmap</h2>
+          <div class="flex items-center gap-3 text-xs text-slate-400">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-slate-800 inline-block"></span> None</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span> Guitar</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span> Musculation</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm bg-sky-400 inline-block"></span> Both</span>
+          </div>
+        </div>
+        <div id="heatmap-grid" class="flex gap-1 overflow-x-auto pb-2"></div>
+      </div>
+
+      <!-- Upcoming Queue -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-slate-200">Upcoming Prevision / Plan Queue</h2>
+          <button onclick="switchTab('plan')" class="text-xs text-amber-400 hover:underline">Manage All &rarr;</button>
+        </div>
+        <div id="overview-queue" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- PLAN TAB -->
+    <section id="view-plan" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Add Planned Session</h2>
+        <form onsubmit="addPlan(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select id="plan-type" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+            <option value="guitar">Guitar</option>
+            <option value="musculation">Musculation</option>
+          </select>
+          <input id="plan-title" type="text" placeholder="Session / Song / Exercise" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="plan-date" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="plan-target" type="text" placeholder="Target (e.g. 160 BPM, 3x10 @ 60kg)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-lg px-4 py-2 text-sm transition">Add Plan</button>
+        </form>
+      </div>
+
+      <div id="plan-list" class="space-y-5"></div>
+    </section>
+
+    <!-- GUITAR TAB -->
+    <section id="view-guitar" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Metronome -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-200 mb-3">Metronome</h2>
+            <div class="flex items-center justify-center gap-3 my-4">
+              <div id="beat-0" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
+              <div id="beat-1" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
+              <div id="beat-2" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
+              <div id="beat-3" class="w-4 h-4 rounded-full bg-slate-800 border border-slate-700"></div>
+            </div>
+            <div class="text-center mb-3">
+              <span id="metro-bpm-display" class="text-4xl font-bold text-amber-400">120</span>
+              <span class="text-xs text-slate-400 ml-1">BPM</span>
+            </div>
+            <input id="metro-bpm" type="range" min="40" max="240" value="120" oninput="updateMetroBpm(this.value)" class="w-full accent-amber-500" />
+          </div>
+          <div class="flex gap-2 mt-4">
+            <button id="metro-toggle" onclick="toggleMetronome()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Start</button>
+            <button onclick="useMetroBpm()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">Use BPM</button>
+          </div>
+        </div>
+
+        <!-- Log Form -->
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Log Guitar Practice</h2>
+          <form onsubmit="addGuitarLog(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="g-date" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="g-song" type="text" placeholder="Song or Exercise" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="g-bpm" type="number" placeholder="BPM" min="1" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="g-mins" type="number" placeholder="Duration (minutes)" min="1" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="g-notes" type="text" placeholder="Notes (optional)" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <button type="submit" class="sm:col-span-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save Guitar Log</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Guitar Logs Table -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Practice History</h2>
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Date</th>
+              <th class="py-2 pr-3">Song / Exercise</th>
+              <th class="py-2 pr-3">BPM</th>
+              <th class="py-2 pr-3">Minutes</th>
+              <th class="py-2 pr-3">Notes</th>
+              <th class="py-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="guitar-logs-body" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- MUSCULATION TAB -->
+    <section id="view-musculation" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Log Workout Set</h2>
+          <form onsubmit="addWorkoutLog(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <input id="w-date" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="w-exercise" type="text" placeholder="Exercise" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <select id="w-split" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+              <option value="Push">Push</option>
+              <option value="Pull">Pull</option>
+              <option value="Legs">Legs</option>
+              <option value="Full Body">Full Body</option>
+            </select>
+            <input id="w-weight" type="number" step="0.5" placeholder="Weight (kg)" min="0" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="w-reps" type="number" placeholder="Reps" min="1" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="w-sets" type="number" placeholder="Sets" min="1" value="3" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="text-xs text-slate-400">Preview: Est. 1RM <strong id="preview-1rm" class="text-emerald-400">0 kg</strong> &bull; Volume <strong id="preview-vol" class="text-emerald-400">0 kg</strong></span>
+              <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-5 py-2 rounded-lg text-sm transition">Save Workout Log</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-200 mb-3">Personal Records (Est. 1RM)</h2>
+          <div id="pr-board" class="space-y-2 text-sm"></div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm font-semibold text-slate-200">Workout History</h2>
+          <select id="w-filter" onchange="renderMusculation()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+            <option value="All">All Splits</option>
+            <option value="Push">Push</option>
+            <option value="Pull">Pull</option>
+            <option value="Legs">Legs</option>
+            <option value="Full Body">Full Body</option>
+          </select>
+        </div>
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs text-slate-400 uppercase border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Date</th>
+              <th class="py-2 pr-3">Exercise</th>
+              <th class="py-2 pr-3">Split</th>
+              <th class="py-2 pr-3">Sets &times; Reps @ Weight</th>
+              <th class="py-2 pr-3">Est. 1RM</th>
+              <th class="py-2 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="workout-logs-body" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- SYNC / BACKUP MODAL -->
+  <div id="sync-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Sync / Backup JSON</h3>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <p class="text-xs text-slate-400">Your data stays strictly in this browser's <code>localStorage</code>. Export a JSON file to back it up or import your separate <code>.json</code> file.</p>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="exportJson()" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-lg text-xs">Export .json</button>
+        <label class="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-lg text-xs cursor-pointer">
+          Import .json <input type="file" accept=".json" onchange="importJsonFile(event)" class="hidden" />
+        </label>
+        <button onclick="copyJson()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">Copy Raw JSON</button>
+        <button onclick="clearAllData()" class="px-3 py-2 bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-200 rounded-lg text-xs ml-auto">Clear All</button>
+      </div>
+      <textarea id="sync-textarea" rows="8" placeholder="Paste raw JSON here to import..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="importRawJson()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-xs">Load from Textbox</button>
+        <button onclick="closeSyncModal()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs">Close</button>
       </div>
     </div>
   </div>
 
-  <!-- Mark Plan Done (Short Metrics Confirmation Modal) -->
-  <div id="planDoneModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md rounded-2xl bg-gh-surface border border-gh-border p-6 shadow-2xl">
-      <div class="flex items-start justify-between gap-3 border-b border-gh-border pb-3 mb-4">
-        <div>
-          <span id="pdTypeBadge" class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase mb-1"></span>
-          <h3 id="pdTitle" class="text-base font-bold text-white">Confirm Session Done</h3>
-          <p id="pdTargetSummary" class="text-xs font-mono text-gh-muted mt-0.5"></p>
-        </div>
-        <button onclick="closePlanDoneModal()" class="text-gh-muted hover:text-white p-1 rounded-lg">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+  <!-- CONFIRM DONE MODAL -->
+  <div id="done-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Confirm Done</h3>
+        <button onclick="closeDoneModal()" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-
-      <form id="planDoneForm" onsubmit="submitPlanDone(event)" class="space-y-4">
-        <input type="hidden" id="pdPlanId" />
-
-        <!-- Quick Hit Target Toggle -->
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-gh-bg border border-gh-border">
-          <span class="text-xs text-gh-text font-medium">Match planned target exactly</span>
-          <button type="button" onclick="resetActualToTarget()" class="px-2.5 py-1 rounded-lg bg-gh-surface hover:bg-gh-surfaceHover border border-gh-border text-[11px] font-mono font-semibold text-cyan-400 transition">
-            Hit Target &#10003;
-          </button>
+      <p id="done-modal-title" class="text-sm font-medium text-amber-400"></p>
+      <form onsubmit="submitDoneModal(event)" class="space-y-3">
+        <div id="done-fields-guitar" class="hidden grid grid-cols-2 gap-3">
+          <label class="text-xs text-slate-400">Actual BPM<input id="done-g-bpm" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" /></label>
+          <label class="text-xs text-slate-400">Minutes<input id="done-g-mins" type="number" value="20" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" /></label>
         </div>
-
-        <!-- Guitar Actual Short Metrics -->
-        <div id="pdGuitarFields" class="hidden grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Actual Clean BPM</label>
-            <input id="pdActualBpm" type="number" min="30" max="300" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-amber-400 focus:border-amber-500 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Actual Minutes</label>
-            <input id="pdActualMinutes" type="number" min="1" max="480" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-amber-500 focus:outline-none" />
-          </div>
+        <div id="done-fields-musc" class="hidden grid grid-cols-3 gap-2">
+          <label class="text-xs text-slate-400">Weight (kg)<input id="done-w-weight" type="number" step="0.5" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" /></label>
+          <label class="text-xs text-slate-400">Reps<input id="done-w-reps" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" /></label>
+          <label class="text-xs text-slate-400">Sets<input id="done-w-sets" type="number" value="3" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" /></label>
         </div>
-
-        <!-- Musculation Actual Short Metrics -->
-        <div id="pdWorkoutFields" class="hidden grid-cols-3 gap-2.5">
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Sets</label>
-            <input id="pdActualSets" type="number" min="1" max="30" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Reps</label>
-            <input id="pdActualReps" type="number" min="1" max="100" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Weight (kg)</label>
-            <input id="pdActualWeight" type="number" step="0.5" min="0" max="600" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-emerald-400 focus:border-emerald-500 focus:outline-none" />
-          </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="setEffort('Easy')" class="effort-btn flex-1 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs">Easy</button>
+          <button type="button" onclick="setEffort('Solid')" class="effort-btn flex-1 py-1.5 rounded-lg border border-amber-500 bg-amber-500/20 text-amber-300 text-xs">Solid</button>
+          <button type="button" onclick="setEffort('Hard')" class="effort-btn flex-1 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs">Hard</button>
         </div>
-
-        <!-- Quick Feeling / RPE Selector -->
-        <div>
-          <label class="block text-xs font-semibold text-gh-muted mb-1.5">Feeling / Effort</label>
-          <div class="grid grid-cols-3 gap-2">
-            <button type="button" onclick="selectPlanFeeling('Easy')" data-feeling="Easy" class="feeling-btn py-2 rounded-xl border border-gh-border bg-gh-bg text-xs font-semibold text-gh-muted hover:text-white transition">
-              Easy
-            </button>
-            <button type="button" onclick="selectPlanFeeling('Solid')" data-feeling="Solid" class="feeling-btn py-2 rounded-xl border border-cyan-500/60 bg-cyan-500/15 text-xs font-semibold text-cyan-300 transition">
-              Solid
-            </button>
-            <button type="button" onclick="selectPlanFeeling('Hard')" data-feeling="Hard" class="feeling-btn py-2 rounded-xl border border-gh-border bg-gh-bg text-xs font-semibold text-gh-muted hover:text-white transition">
-              Hard
-            </button>
-          </div>
-        </div>
-
-        <!-- Actual Date -->
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Completion Date</label>
-            <input id="pdDoneDate" type="date" required class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-xs font-mono text-white focus:outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-gh-muted mb-1">Quick Note (optional)</label>
-            <input id="pdActualNote" type="text" placeholder="Clean / strong!" class="w-full px-3 py-2 rounded-xl bg-gh-bg border border-gh-border text-xs text-white focus:outline-none" />
-          </div>
-        </div>
-
-        <div class="flex justify-end gap-2.5 pt-2">
-          <button type="button" onclick="closePlanDoneModal()" class="px-4 py-2 rounded-xl border border-gh-border text-xs font-semibold text-gh-text hover:bg-gh-surfaceHover transition">
-            Cancel
-          </button>
-          <button type="submit" id="pdSubmitBtn" class="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-gh-bg text-xs font-bold transition shadow-lg">
-            Confirm &amp; Log Telemetry
-          </button>
-        </div>
+        <input id="done-notes" type="text" placeholder="Short note (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save &amp; Mark Done</button>
       </form>
     </div>
   </div>
 
-  <!-- Data & GitHub Pages Sync Modal -->
-  <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-gh-surface border border-gh-border p-6 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-gh-border pb-4 mb-4">
-        <div class="flex items-center gap-2.5">
-          <svg class="w-5 h-5 text-gh-text" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
-          <h3 class="text-lg font-bold text-white">GitHub Pages Storage & Backup</h3>
-        </div>
-        <button onclick="closeDataModal()" class="text-gh-muted hover:text-white p-1 rounded-lg">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <p class="text-xs text-gh-muted leading-relaxed mb-5">
-        Because GitHub Pages hosts static files without a database, all your logs are saved automatically in your browser's <code class="text-amber-400 bg-gh-bg px-1.5 py-0.5 rounded">localStorage</code>. Export a JSON snapshot anytime to back up your data, transfer between devices, or commit directly to your repository.
-      </p>
-
-      <div class="space-y-3">
-        <!-- Export JSON -->
-        <button onclick="exportJSON()" class="w-full flex items-center justify-between p-3.5 rounded-xl bg-gh-bg border border-gh-border hover:border-emerald-500/60 transition group">
-          <div class="flex items-center gap-3 text-left">
-            <div class="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 group-hover:bg-emerald-500/20">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            </div>
-            <div>
-              <div class="text-sm font-semibold text-white">Export JSON Backup</div>
-              <div class="text-xs text-gh-muted">Download dated <span class="font-mono">riff-iron-backup-YYYY-MM-DD.json</span></div>
-            </div>
-          </div>
-          <span class="text-xs font-mono text-emerald-400">Download &rarr;</span>
-        </button>
-
-        <!-- Import JSON -->
-        <label class="w-full flex items-center justify-between p-3.5 rounded-xl bg-gh-bg border border-gh-border hover:border-amber-500/60 transition cursor-pointer group">
-          <div class="flex items-center gap-3 text-left">
-            <div class="p-2 rounded-lg bg-amber-500/10 text-amber-400 group-hover:bg-amber-500/20">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-            </div>
-            <div>
-              <div class="text-sm font-semibold text-white">Import / Restore JSON</div>
-              <div class="text-xs text-gh-muted">Load logs from a previously exported JSON file</div>
-            </div>
-          </div>
-          <span class="text-xs font-mono text-amber-400">Browse &rarr;</span>
-          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
-        </label>
-
-        <!-- Copy JSON to Clipboard -->
-        <button onclick="copyJSONToClipboard()" class="w-full flex items-center justify-between p-3.5 rounded-xl bg-gh-bg border border-gh-border hover:border-cyan-500/60 transition group">
-          <div class="flex items-center gap-3 text-left">
-            <div class="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 group-hover:bg-cyan-500/20">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
-            </div>
-            <div>
-              <div class="text-sm font-semibold text-white">Copy Raw JSON</div>
-              <div class="text-xs text-gh-muted">Copy full state to clipboard for quick pasting</div>
-            </div>
-          </div>
-          <span class="text-xs font-mono text-cyan-400">Copy</span>
-        </button>
-
-        <!-- Reset & Sample Data Controls -->
-        <div class="pt-3 border-t border-gh-border flex flex-col sm:flex-row gap-2.5">
-          <button onclick="confirmLoadSampleData()" class="flex-1 py-2.5 px-3 rounded-xl border border-gh-border bg-gh-bg hover:bg-gh-surfaceHover text-xs font-semibold text-gh-text transition">
-            Load Demo Data
-          </button>
-          <button onclick="confirmClearAllData()" class="flex-1 py-2.5 px-3 rounded-xl border border-red-900/60 bg-red-950/30 hover:bg-red-900/40 text-xs font-semibold text-red-400 transition">
-            Erase All Data
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 bg-gh-bg/90 backdrop-blur-md border-b border-gh-border">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-wrap items-center justify-between h-auto py-3 sm:py-0 sm:h-16 gap-3">
-        <!-- Brand -->
-        <div class="flex items-center gap-3">
-          <div class="flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-emerald-500/20 border border-gh-border">
-            <span class="text-lg">🎸</span>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Riff &amp; Iron</h1>
-              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-gh-surface border border-gh-border text-gh-muted">
-                gh-pages
-              </span>
-            </div>
-            <p class="text-[11px] text-gh-muted hidden sm:block">Shred Speed &amp; Strength Telemetry</p>
-          </div>
-        </div>
-
-        <!-- Module Switcher Tabs -->
-        <nav class="flex items-center bg-gh-surface p-1 rounded-xl border border-gh-border order-3 sm:order-2 w-full sm:w-auto justify-between sm:justify-start">
-          <button onclick="switchTab('overview')" id="tab-overview" class="tab-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
-            <span>Overview</span>
-          </button>
-          <button onclick="switchTab('plan')" id="tab-plan" class="tab-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-            <span>Plan</span>
-            <span id="navPlanBadge" class="hidden px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-cyan-500/20 text-cyan-300">0</span>
-          </button>
-          <button onclick="switchTab('guitar')" id="tab-guitar" class="tab-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-            <span>Guitar</span>
-          </button>
-          <button onclick="switchTab('musculation')" id="tab-musculation" class="tab-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Musculation</span>
-          </button>
-        </nav>
-
-        <!-- Data & Sync Button -->
-        <div class="flex items-center gap-2 order-2 sm:order-3">
-          <span id="lastSavedBadge" class="hidden md:inline-block text-[11px] font-mono text-gh-muted">Auto-saved</span>
-          <button onclick="openDataModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gh-surface hover:bg-gh-surfaceHover border border-gh-border text-xs font-semibold text-gh-text transition">
-            <svg class="w-4 h-4 text-gh-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-            <span>Sync / Backup</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Content Container -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <!-- ==================== VIEW 1: OVERVIEW DASHBOARD ==================== -->
-    <section id="view-overview" class="space-y-6">
-      <!-- Top KPI Summary Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="p-5 rounded-2xl bg-gh-surface border border-gh-border">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-gh-muted">Active Streak</span>
-            <span class="text-base">🔥</span>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="kpi-streak" class="text-3xl font-bold font-mono text-white">0</span>
-            <span class="text-xs text-gh-muted">consecutive days</span>
-          </div>
-          <p id="kpi-streak-sub" class="text-xs text-gh-muted mt-2">Keep the chain alive today</p>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-gh-surface border border-gh-border">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-gh-muted">Total Sessions</span>
-            <span class="text-base">📅</span>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="kpi-sessions" class="text-3xl font-bold font-mono text-white">0</span>
-            <span class="text-xs text-gh-muted">logged workouts &amp; jams</span>
-          </div>
-          <p id="kpi-sessions-sub" class="text-xs text-gh-muted mt-2">0 guitar · 0 strength</p>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-gh-surface border border-amber-500/30">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Guitar Practice (7d)</span>
-            <span class="text-base">⚡</span>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="kpi-guitar-mins" class="text-3xl font-bold font-mono text-amber-400">0</span>
-            <span class="text-xs text-gh-muted">mins this week</span>
-          </div>
-          <p id="kpi-guitar-sub" class="text-xs text-gh-muted mt-2">Top speed: -- BPM</p>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-gh-surface border border-emerald-500/30">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Iron Volume (7d)</span>
-            <span class="text-base">🏋️</span>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span id="kpi-iron-vol" class="text-3xl font-bold font-mono text-emerald-400">0</span>
-            <span class="text-xs text-gh-muted">kg lifted this week</span>
-          </div>
-          <p id="kpi-iron-sub" class="text-xs text-gh-muted mt-2">0 sets completed</p>
-        </div>
-      </div>
-
-      <!-- GitHub-Style 16-Week Consistency Heatmap -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 class="text-base font-bold text-white">16-Week Discipline Contribution Graph</h2>
-            <p class="text-xs text-gh-muted">Daily consistency across guitar drills and strength sessions</p>
-          </div>
-          <!-- Legend -->
-          <div class="flex flex-wrap items-center gap-3 text-xs text-gh-muted">
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-sm bg-[#161b22] border border-gh-border inline-block"></span>
-              <span>Rest</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span>
-              <span>Guitar</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-sm bg-emerald-500 inline-block"></span>
-              <span>Musculation</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="w-3 h-3 rounded-sm bg-gradient-to-br from-amber-400 to-emerald-400 inline-block"></span>
-              <span>Both</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Heatmap Grid Wrapper -->
-        <div class="overflow-x-auto pb-2">
-          <div id="heatmapContainer" class="inline-grid grid-flow-col grid-rows-7 gap-1.5 min-w-max">
-            <!-- Populated via JS -->
-          </div>
-        </div>
-        <div id="heatmapTooltip" class="mt-2 h-5 text-xs font-mono text-gh-muted">
-          Hover or tap any square to inspect daily activity.
-        </div>
-      </div>
-
-      <!-- Upcoming Prevision / Plan Quick Queue -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-cyan-500/30">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
-              <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              Upcoming Prevision / Plan Queue
-            </h3>
-            <p class="text-xs text-gh-muted">Scheduled sessions ready to confirm with short metrics</p>
-          </div>
-          <button onclick="switchTab('plan')" class="text-xs font-semibold text-cyan-400 hover:underline self-start sm:self-auto">
-            Manage Full Plan &rarr;
-          </button>
-        </div>
-        <div id="overview-plan-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          <!-- Populated via JS -->
-        </div>
-      </div>
-
-      <!-- Two-Column Quick Snapshots & Recent Activity Feed -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Active Repertoire Snapshot -->
-        <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                Guitar Repertoire Targets
-              </h3>
-              <button onclick="switchTab('guitar')" class="text-xs font-semibold text-amber-400 hover:underline">Open Studio &rarr;</button>
-            </div>
-            <div id="overview-guitar-list" class="space-y-3">
-              <!-- Populated via JS -->
-            </div>
-          </div>
-        </div>
-
-        <!-- Strength PR Board Snapshot -->
-        <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                Strength Personal Records (Est. 1RM)
-              </h3>
-              <button onclick="switchTab('musculation')" class="text-xs font-semibold text-emerald-400 hover:underline">Open Gym Log &rarr;</button>
-            </div>
-            <div id="overview-pr-list" class="space-y-3">
-              <!-- Populated via JS -->
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Unified Recent Activity Feed -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-        <h3 class="text-base font-bold text-white mb-4">Recent Activity Timeline</h3>
-        <div id="unified-feed" class="divide-y divide-gh-border">
-          <!-- Populated via JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 1B: PREVISION / PLAN MODULE ==================== -->
-    <section id="view-plan" class="hidden space-y-6">
-      <!-- Top Row: Add Planned Session Form + Plan Summary -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-8 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h2 id="planFormHeading" class="text-lg font-bold text-white">Schedule Prevision / Planned Session</h2>
-              <p class="text-xs text-gh-muted">Define target short metrics now, then confirm as done when finished.</p>
-            </div>
-            <button id="planCancelEditBtn" onclick="cancelPlanEdit()" class="hidden px-3 py-1 rounded-lg border border-gh-border text-xs text-gh-muted hover:text-white transition">
-              Cancel Edit
-            </button>
-          </div>
-
-          <form id="planForm" onsubmit="handlePlanSubmit(event)" class="space-y-4">
-            <input type="hidden" id="pEditId" />
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Type</label>
-                <select id="pType" onchange="togglePlanTypeFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-cyan-500 focus:outline-none">
-                  <option value="guitar">Guitar Session</option>
-                  <option value="workout">Musculation Lift</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target Date</label>
-                <input id="pDate" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-cyan-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Title / Song / Exercise</label>
-                <input id="pTitle" type="text" required placeholder="e.g., Blitzkrieg Bop or Bench Press" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-cyan-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <!-- Guitar Target Short Metrics -->
-            <div id="planGuitarFields" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Focus Drill</label>
-                <select id="pFocus" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-amber-500 focus:outline-none">
-                  <option value="Downpicking Speed">Downpicking Speed</option>
-                  <option value="Power Chord Transitions">Power Chord Transitions</option>
-                  <option value="Alternate Picking">Alternate Picking</option>
-                  <option value="Rhythm & Palm Muting">Rhythm &amp; Palm Muting</option>
-                  <option value="Full Song Run-Through">Full Song Run-Through</option>
-                  <option value="Legato / Lead Solo">Legato / Lead Solo</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target BPM</label>
-                <input id="pTargetBpm" type="number" min="30" max="300" value="170" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-amber-400 focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target Minutes</label>
-                <input id="pTargetMinutes" type="number" min="1" max="480" value="20" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-amber-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <!-- Musculation Target Short Metrics -->
-            <div id="planWorkoutFields" class="hidden grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Split</label>
-                <select id="pSplit" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-emerald-500 focus:outline-none">
-                  <option value="Push">Push</option>
-                  <option value="Pull">Pull</option>
-                  <option value="Legs">Legs</option>
-                  <option value="Upper">Upper</option>
-                  <option value="Lower">Lower</option>
-                  <option value="Full Body">Full Body</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target Sets</label>
-                <input id="pTargetSets" type="number" min="1" max="30" value="4" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target Reps</label>
-                <input id="pTargetReps" type="number" min="1" max="100" value="8" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target Weight (kg)</label>
-                <input id="pTargetWeight" type="number" step="0.5" min="0" max="600" value="80" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-emerald-400 focus:border-emerald-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-              <div class="flex-1">
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Short Note (optional)</label>
-                <input id="pNote" type="text" placeholder="e.g., Focus on relaxed right wrist / pause last rep" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-cyan-500 focus:outline-none" />
-              </div>
-              <button type="submit" id="planSubmitBtn" class="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-gh-bg font-bold text-sm transition shadow-lg whitespace-nowrap">
-                + Add to Plan
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Plan Completion KPIs -->
-        <div class="lg:col-span-4 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-cyan-500/30 flex flex-col justify-between">
-          <div>
-            <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Prevision Telemetry</span>
-            <h3 class="text-lg font-bold text-white mb-4">Plan Adherence</h3>
-            <div class="grid grid-cols-2 gap-3 mb-4">
-              <div class="p-3 rounded-xl bg-gh-bg border border-gh-border">
-                <div class="text-[11px] text-gh-muted">Pending</div>
-                <div id="plan-kpi-pending" class="text-2xl font-bold font-mono text-cyan-400">0</div>
-              </div>
-              <div class="p-3 rounded-xl bg-gh-bg border border-gh-border">
-                <div class="text-[11px] text-gh-muted">Overdue</div>
-                <div id="plan-kpi-overdue" class="text-2xl font-bold font-mono text-red-400">0</div>
-              </div>
-              <div class="p-3 rounded-xl bg-gh-bg border border-gh-border">
-                <div class="text-[11px] text-gh-muted">Completed</div>
-                <div id="plan-kpi-done" class="text-2xl font-bold font-mono text-emerald-400">0</div>
-              </div>
-              <div class="p-3 rounded-xl bg-gh-bg border border-gh-border">
-                <div class="text-[11px] text-gh-muted">Hit Rate</div>
-                <div id="plan-kpi-rate" class="text-2xl font-bold font-mono text-white">0%</div>
-              </div>
-            </div>
-          </div>
-          <p class="text-xs text-gh-muted">
-            Clicking <strong>Mark Done</strong> lets you confirm short actual metrics and automatically updates your heatmap, streaks, PRs, and charts.
-          </p>
-        </div>
-      </div>
-
-      <!-- Pending Queue Grouped by Overdue / Today / Upcoming -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 class="text-base font-bold text-white">Planned Sessions Queue</h3>
-          <select id="planTypeFilter" onchange="renderPlanModule()" class="px-3 py-1.5 rounded-xl bg-gh-bg border border-gh-border text-xs text-gh-text focus:outline-none">
-            <option value="ALL">All Types</option>
-            <option value="guitar">Guitar Only</option>
-            <option value="workout">Musculation Only</option>
-          </select>
-        </div>
-
-        <div id="planGroupsContainer" class="space-y-5">
-          <!-- Populated via JS -->
-        </div>
-      </div>
-
-      <!-- Completed Plans (Planned vs Actual Short Metrics) -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-        <h3 class="text-base font-bold text-white mb-4">Completed Previsions (Planned &rarr; Actual)</h3>
-        <div id="planCompletedList" class="divide-y divide-gh-border">
-          <!-- Populated via JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 2: GUITAR MODULE ==================== -->
-    <section id="view-guitar" class="hidden space-y-6">
-      <!-- Top Row: Built-in Web Audio Metronome + Log Practice Form -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Studio Metronome Card (5 cols) -->
-        <div class="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-amber-500/30 flex flex-col justify-between">
-          <div>
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <span class="text-[11px] font-mono uppercase tracking-wider text-amber-400">Web Audio Engine</span>
-                <h2 class="text-lg font-bold text-white">Studio Metronome</h2>
-              </div>
-              <!-- Visual Beat Indicators (4/4) -->
-              <div class="flex items-center gap-2" id="beatLights">
-                <span class="beat-dot w-3.5 h-3.5 rounded-full bg-gh-bg border border-gh-border transition-colors"></span>
-                <span class="beat-dot w-3.5 h-3.5 rounded-full bg-gh-bg border border-gh-border transition-colors"></span>
-                <span class="beat-dot w-3.5 h-3.5 rounded-full bg-gh-bg border border-gh-border transition-colors"></span>
-                <span class="beat-dot w-3.5 h-3.5 rounded-full bg-gh-bg border border-gh-border transition-colors"></span>
-              </div>
-            </div>
-
-            <!-- BPM Big Readout -->
-            <div class="flex items-center justify-center my-4 py-4 rounded-xl bg-gh-bg border border-gh-border">
-              <button onclick="adjustMetroBpm(-5)" class="px-3 py-1 text-gh-muted hover:text-white font-mono text-lg font-bold">-5</button>
-              <div class="mx-6 text-center">
-                <input id="metroBpmInput" type="number" min="40" max="260" value="176" onchange="setMetroBpm(this.value)" class="w-24 text-center bg-transparent text-4xl font-extrabold font-mono text-amber-400 focus:outline-none" />
-                <div class="text-[11px] font-mono uppercase tracking-widest text-gh-muted">BPM (4/4)</div>
-              </div>
-              <button onclick="adjustMetroBpm(5)" class="px-3 py-1 text-gh-muted hover:text-white font-mono text-lg font-bold">+5</button>
-            </div>
-
-            <!-- Slider -->
-            <div class="mb-5">
-              <input id="metroBpmSlider" type="range" min="40" max="260" value="176" oninput="setMetroBpm(this.value)" class="w-full cursor-pointer" />
-              <div class="flex justify-between text-[11px] font-mono text-gh-muted mt-1">
-                <span>40 (Largo)</span>
-                <span>120 (Moderato)</span>
-                <span>176 (Ramones)</span>
-                <span>240+</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex gap-3">
-            <button id="metroToggleBtn" onclick="toggleMetronome()" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-gh-bg font-bold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/10">
-              <svg id="metroPlayIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
-              <span id="metroBtnLabel">Start Click</span>
-            </button>
-            <button onclick="syncMetroToForm()" title="Copy current metronome BPM into practice log" class="px-3.5 py-3 rounded-xl bg-gh-bg hover:bg-gh-surfaceHover border border-gh-border text-xs font-semibold text-amber-400 transition">
-              Use BPM &darr;
-            </button>
-          </div>
-        </div>
-
-        <!-- Log Guitar Session Form (7 cols) -->
-        <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-          <h2 class="text-lg font-bold text-white mb-4">Log Guitar Practice Session</h2>
-          <form id="guitarForm" onsubmit="handleGuitarSubmit(event)" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Song / Riff / Exercise</label>
-                <input id="gSong" type="text" list="songSuggestions" required placeholder="e.g., Blitzkrieg Bop - Ramones" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-amber-500 focus:outline-none" />
-                <datalist id="songSuggestions"></datalist>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Focus Technique / Drill</label>
-                <select id="gFocus" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-amber-500 focus:outline-none">
-                  <option value="Downpicking Speed">Downpicking Speed</option>
-                  <option value="Power Chord Transitions">Power Chord Transitions</option>
-                  <option value="Alternate Picking">Alternate Picking</option>
-                  <option value="Rhythm & Palm Muting">Rhythm &amp; Palm Muting</option>
-                  <option value="Full Song Run-Through">Full Song Run-Through</option>
-                  <option value="Legato / Lead Solo">Legato / Lead Solo</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Date</label>
-                <input id="gDate" type="date" required class="w-full px-3 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-xs sm:text-sm text-white focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Clean BPM</label>
-                <input id="gCurrentBpm" type="number" min="30" max="300" required placeholder="160" class="w-full px-3 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-amber-400 focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Target BPM</label>
-                <input id="gTargetBpm" type="number" min="30" max="300" required placeholder="176" class="w-full px-3 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-amber-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Duration (min)</label>
-                <input id="gMinutes" type="number" min="1" max="480" required value="30" class="w-full px-3 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-amber-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-gh-muted mb-1">Session Notes (stamina, wrist tension, clean passages)</label>
-              <input id="gNotes" type="text" placeholder="e.g., Kept wrist relaxed through verse downstrokes; bridge transition cleaner at 90% tempo" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-amber-500 focus:outline-none" />
-            </div>
-
-            <div class="flex justify-end">
-              <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-gh-bg font-bold text-sm transition shadow-lg shadow-amber-500/10">
-                + Save Guitar Session
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Song Mastery Cards & BPM Progression Chart -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Song / Riff Mastery Progress Bars (5 cols) -->
-        <div class="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-          <h3 class="text-base font-bold text-white mb-1">Repertoire &amp; Tempo Mastery</h3>
-          <p class="text-xs text-gh-muted mb-4">Click a track to inspect its BPM curve</p>
-          <div id="guitarMasteryList" class="space-y-3 max-h-[340px] overflow-y-auto pr-1">
-            <!-- Populated via JS -->
-          </div>
-        </div>
-
-        <!-- BPM Progression Chart (7 cols) -->
-        <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border flex flex-col">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-base font-bold text-white">BPM Speed Progression</h3>
-              <p class="text-xs text-gh-muted">Clean tempo vs. target goal over time</p>
-            </div>
-            <select id="guitarChartSelect" onchange="renderGuitarChart()" class="px-3 py-1.5 rounded-xl bg-gh-bg border border-gh-border text-xs font-semibold text-amber-400 focus:outline-none">
-              <!-- Populated via JS -->
-            </select>
-          </div>
-          <div class="relative flex-1 min-h-[250px] w-full">
-            <canvas id="guitarChartCanvas"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Guitar Session History Table -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-        <h3 class="text-base font-bold text-white mb-4">Guitar Practice Log History</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-gh-border text-[11px] font-mono uppercase text-gh-muted">
-                <th class="py-3 px-3">Date</th>
-                <th class="py-3 px-3">Song / Drill</th>
-                <th class="py-3 px-3">Focus</th>
-                <th class="py-3 px-3">Clean / Target</th>
-                <th class="py-3 px-3">Time</th>
-                <th class="py-3 px-3">Notes</th>
-                <th class="py-3 px-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="guitarHistoryBody" class="divide-y divide-gh-border text-sm">
-              <!-- Populated via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== VIEW 3: MUSCULATION MODULE ==================== -->
-    <section id="view-musculation" class="hidden space-y-6">
-      <!-- Top Row: Log Workout Form + Live Epley 1RM Calculator Preview -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Log Set / Exercise Form (8 cols) -->
-        <div class="lg:col-span-8 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-          <h2 class="text-lg font-bold text-white mb-4">Log Strength Training Exercise</h2>
-          <form id="workoutForm" onsubmit="handleWorkoutSubmit(event)" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Date</label>
-                <input id="wDate" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Split / Muscle Group</label>
-                <select id="wSplit" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-emerald-500 focus:outline-none">
-                  <option value="Push">Push (Chest / Shoulders / Triceps)</option>
-                  <option value="Pull">Pull (Back / Biceps / Rear Delts)</option>
-                  <option value="Legs">Legs (Quads / Hamstrings / Calves)</option>
-                  <option value="Upper">Upper Body</option>
-                  <option value="Lower">Lower Body</option>
-                  <option value="Full Body">Full Body</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Exercise Name</label>
-                <input id="wExercise" type="text" list="exerciseSuggestions" required placeholder="e.g., Bench Press" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-emerald-500 focus:outline-none" />
-                <datalist id="exerciseSuggestions"></datalist>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Working Sets</label>
-                <input id="wSets" type="number" min="1" max="30" required value="4" oninput="updateLiveCalc()" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Reps / Set</label>
-                <input id="wReps" type="number" min="1" max="100" required value="8" oninput="updateLiveCalc()" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Weight (kg)</label>
-                <input id="wWeight" type="number" step="0.5" min="0" max="600" required value="80" oninput="updateLiveCalc()" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-emerald-400 focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-gh-muted mb-1">RPE (1-10)</label>
-                <input id="wRpe" type="number" step="0.5" min="1" max="10" value="8" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
-              <div class="flex-1">
-                <label class="block text-xs font-semibold text-gh-muted mb-1">Notes / Form Cues</label>
-                <input id="wNotes" type="text" placeholder="e.g., Paused last rep on chest, solid bar speed" class="w-full px-3.5 py-2.5 rounded-xl bg-gh-bg border border-gh-border text-sm text-white focus:border-emerald-500 focus:outline-none" />
-              </div>
-              <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gh-bg font-bold text-sm transition shadow-lg shadow-emerald-500/10 whitespace-nowrap">
-                + Log Lift
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- Live Telemetry Preview Card (4 cols) -->
-        <div class="lg:col-span-4 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-emerald-500/30 flex flex-col justify-between">
-          <div>
-            <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">Live Load Telemetry</span>
-            <h3 class="text-lg font-bold text-white mb-4">Set Metrics Preview</h3>
-
-            <div class="space-y-3">
-              <div class="p-3.5 rounded-xl bg-gh-bg border border-gh-border flex items-center justify-between">
-                <div>
-                  <div class="text-xs text-gh-muted">Estimated 1RM (Epley)</div>
-                  <div class="text-[11px] font-mono text-gh-muted">w &times; (1 + r/30)</div>
-                </div>
-                <div id="liveEst1RM" class="text-2xl font-extrabold font-mono text-emerald-400">101.3 kg</div>
-              </div>
-
-              <div class="p-3.5 rounded-xl bg-gh-bg border border-gh-border flex items-center justify-between">
-                <div>
-                  <div class="text-xs text-gh-muted">Total Tonnage / Volume</div>
-                  <div class="text-[11px] font-mono text-gh-muted">sets &times; reps &times; weight</div>
-                </div>
-                <div id="liveVolume" class="text-2xl font-extrabold font-mono text-white">2,560 kg</div>
-              </div>
-            </div>
-          </div>
-
-          <p class="text-xs text-gh-muted mt-4">
-            Progressive overload tip: Aim to beat either your top weight, total reps, or estimated 1RM week over week.
-          </p>
-        </div>
-      </div>
-
-      <!-- PR Board & Progression Chart -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- Personal Records Board (5 cols) -->
-        <div class="lg:col-span-5 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-          <h3 class="text-base font-bold text-white mb-1">Personal Records (PR Board)</h3>
-          <p class="text-xs text-gh-muted mb-4">Click an exercise to graph strength curve</p>
-          <div id="prBoardList" class="space-y-3 max-h-[340px] overflow-y-auto pr-1">
-            <!-- Populated via JS -->
-          </div>
-        </div>
-
-        <!-- Strength Progression Chart (7 cols) -->
-        <div class="lg:col-span-7 p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border flex flex-col">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 class="text-base font-bold text-white">Strength Progression Curve</h3>
-              <p class="text-xs text-gh-muted">Working weight (kg) &amp; Estimated 1RM over time</p>
-            </div>
-            <select id="workoutChartSelect" onchange="renderWorkoutChart()" class="px-3 py-1.5 rounded-xl bg-gh-bg border border-gh-border text-xs font-semibold text-emerald-400 focus:outline-none">
-              <!-- Populated via JS -->
-            </select>
-          </div>
-          <div class="relative flex-1 min-h-[250px] w-full">
-            <canvas id="workoutChartCanvas"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Musculation History Table -->
-      <div class="p-5 sm:p-6 rounded-2xl bg-gh-surface border border-gh-border">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <h3 class="text-base font-bold text-white">Workout Log History</h3>
-          <select id="splitFilterSelect" onchange="renderWorkoutHistory()" class="px-3 py-1.5 rounded-xl bg-gh-bg border border-gh-border text-xs text-gh-text focus:outline-none">
-            <option value="ALL">All Splits</option>
-            <option value="Push">Push</option>
-            <option value="Pull">Pull</option>
-            <option value="Legs">Legs</option>
-            <option value="Upper">Upper</option>
-            <option value="Lower">Lower</option>
-            <option value="Full Body">Full Body</option>
-          </select>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-gh-border text-[11px] font-mono uppercase text-gh-muted">
-                <th class="py-3 px-3">Date</th>
-                <th class="py-3 px-3">Split</th>
-                <th class="py-3 px-3">Exercise</th>
-                <th class="py-3 px-3">Sets &times; Reps @ Weight</th>
-                <th class="py-3 px-3">Est. 1RM</th>
-                <th class="py-3 px-3">Volume</th>
-                <th class="py-3 px-3">Notes</th>
-                <th class="py-3 px-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="workoutHistoryBody" class="divide-y divide-gh-border text-sm">
-              <!-- Populated via JS -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Footer -->
-  <footer class="border-t border-gh-border py-5 mt-12">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gh-muted">
-      <div>
-        <span class="font-semibold text-gh-text">Riff &amp; Iron</span> — 100% Static Single-File App for GitHub Pages. Zero backend required.
-      </div>
-      <div class="font-mono">
-        Data stored locally in <span class="text-gh-text">localStorage</span> · Export JSON to sync
-      </div>
-    </div>
-  </footer>
-
-  <!-- ==================== APPLICATION LOGIC ==================== -->
   <script>
-    const STORAGE_KEY = 'riff_and_iron_tracker_v1';
-
-    // Application State
-    let appState = {
-      guitarLogs: [],
-      workoutLogs: [],
-      plannedSessions: []
-    };
-
-    // Feeling state for Mark Done modal
-    let currentPlanFeeling = 'Solid';
-
-    // Chart instances
-    let guitarChartInstance = null;
-    let workoutChartInstance = null;
-
-    // Web Audio Metronome State
+    const STORAGE_KEY = 'gm_tracker_data_v1';
+    let state = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
+    let activePlanId = null;
+    let selectedEffort = 'Solid';
     let audioCtx = null;
-    let metroIsPlaying = false;
-    let metroBpm = 176;
-    let metroTimerId = null;
-    let currentBeat = 0;
+    let metroTimer = null;
+    let metroBeat = 0;
 
-    // Utility: Format YYYY-MM-DD in local timezone
-    function getLocalDateString(offsetDays = 0) {
-      const d = new Date();
-      d.setDate(d.getDate() + offsetDays);
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
     }
 
-    // Generate realistic sample data so first-time visitors on GitHub Pages see an active dashboard immediately
-    function generateSampleData() {
-      return {
-        guitarLogs: [
-          {
-            id: 'g-1',
-            date: getLocalDateString(-28),
-            song: 'Blitzkrieg Bop - Ramones',
-            focus: 'Downpicking Speed',
-            currentBpm: 140,
-            targetBpm: 176,
-            minutes: 30,
-            notes: 'Warming up eighth-note downstrokes, forearm tightening at bar 16'
-          },
-          {
-            id: 'g-2',
-            date: getLocalDateString(-21),
-            song: 'Blitzkrieg Bop - Ramones',
-            focus: 'Downpicking Speed',
-            currentBpm: 152,
-            targetBpm: 176,
-            minutes: 35,
-            notes: 'Focused on wrist snap instead of elbow tension'
-          },
-          {
-            id: 'g-3',
-            date: getLocalDateString(-14),
-            song: 'Master of Puppets (Intro Riff)',
-            focus: 'Downpicking Speed',
-            currentBpm: 165,
-            targetBpm: 212,
-            minutes: 40,
-            notes: 'Clean spider-crawl transitions into chromatic power chords'
-          },
-          {
-            id: 'g-4',
-            date: getLocalDateString(-9),
-            song: 'Blitzkrieg Bop - Ramones',
-            focus: 'Full Song Run-Through',
-            currentBpm: 164,
-            targetBpm: 176,
-            minutes: 25,
-            notes: 'Clean full playthrough at 93% speed, bridge transition locked in'
-          },
-          {
-            id: 'g-5',
-            date: getLocalDateString(-3),
-            song: 'Blitzkrieg Bop - Ramones',
-            focus: 'Downpicking Speed',
-            currentBpm: 172,
-            targetBpm: 176,
-            minutes: 35,
-            notes: 'Almost at studio tempo (176 BPM)! Zero sloppy muted strings'
-          },
-          {
-            id: 'g-6',
-            date: getLocalDateString(-1),
-            song: 'Master of Puppets (Intro Riff)',
-            focus: 'Rhythm & Palm Muting',
-            currentBpm: 178,
-            targetBpm: 212,
-            minutes: 45,
-            notes: 'Heavy palm mute clarity on low E string'
-          }
-        ],
-        workoutLogs: [
-          {
-            id: 'w-1',
-            date: getLocalDateString(-25),
-            split: 'Push',
-            exercise: 'Barbell Bench Press',
-            sets: 4,
-            reps: 8,
-            weight: 75,
-            rpe: 8,
-            notes: 'Solid control on eccentric'
-          },
-          {
-            id: 'w-2',
-            date: getLocalDateString(-22),
-            split: 'Pull',
-            exercise: 'Weighted Pull-Ups',
-            sets: 4,
-            reps: 6,
-            weight: 15,
-            rpe: 8.5,
-            notes: 'Full dead hang at bottom'
-          },
-          {
-            id: 'w-3',
-            date: getLocalDateString(-19),
-            split: 'Legs',
-            exercise: 'Barbell Back Squat',
-            sets: 4,
-            reps: 6,
-            weight: 100,
-            rpe: 8,
-            notes: 'Hit parallel depth on all sets'
-          },
-          {
-            id: 'w-4',
-            date: getLocalDateString(-14),
-            split: 'Push',
-            exercise: 'Barbell Bench Press',
-            sets: 4,
-            reps: 8,
-            weight: 80,
-            rpe: 8.5,
-            notes: 'Moved up +5kg, felt strong'
-          },
-          {
-            id: 'w-5',
-            date: getLocalDateString(-9),
-            split: 'Legs',
-            exercise: 'Barbell Back Squat',
-            sets: 4,
-            reps: 6,
-            weight: 107.5,
-            rpe: 8.5,
-            notes: 'Braced core well out of the hole'
-          },
-          {
-            id: 'w-6',
-            date: getLocalDateString(-4),
-            split: 'Push',
-            exercise: 'Barbell Bench Press',
-            sets: 4,
-            reps: 7,
-            weight: 85,
-            rpe: 9,
-            notes: 'New top working weight PR!'
-          },
-          {
-            id: 'w-7',
-            date: getLocalDateString(-1),
-            split: 'Pull',
-            exercise: 'Barbell Deadlift',
-            sets: 3,
-            reps: 5,
-            weight: 135,
-            rpe: 8.5,
-            notes: 'Crisp lockout, zero lower back rounding'
-          }
-        ],
-        plannedSessions: [
-          {
-            id: 'p-1',
-            type: 'guitar',
-            date: getLocalDateString(0),
-            title: 'Blitzkrieg Bop - Ramones',
-            focus: 'Downpicking Speed',
-            targetBpm: 170,
-            targetMinutes: 20,
-            note: 'Steady downstrokes, stay relaxed through chorus',
-            status: 'planned',
-            actual: null
-          },
-          {
-            id: 'p-2',
-            type: 'workout',
-            date: getLocalDateString(0),
-            title: 'Barbell Bench Press',
-            split: 'Push',
-            targetSets: 4,
-            targetReps: 8,
-            targetWeight: 80,
-            note: 'Controlled eccentric, full lockout',
-            status: 'planned',
-            actual: null
-          },
-          {
-            id: 'p-3',
-            type: 'workout',
-            date: getLocalDateString(1),
-            title: 'Barbell Back Squat',
-            split: 'Legs',
-            targetSets: 4,
-            targetReps: 6,
-            targetWeight: 100,
-            note: 'Below parallel depth, brace core',
-            status: 'planned',
-            actual: null
-          },
-          {
-            id: 'p-4',
-            type: 'guitar',
-            date: getLocalDateString(-2),
-            title: 'Master of Puppets (Intro Riff)',
-            focus: 'Rhythm & Palm Muting',
-            targetBpm: 175,
-            targetMinutes: 25,
-            note: 'Tight palm mutes on low E',
-            status: 'done',
-            doneDate: getLocalDateString(-2),
-            actual: { bpm: 178, minutes: 25, feeling: 'Solid', note: 'Felt super tight!' }
-          }
-        ]
-      };
-    }
-
-    // Load from localStorage
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          appState.guitarLogs = Array.isArray(parsed.guitarLogs) ? parsed.guitarLogs : [];
-          appState.workoutLogs = Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [];
-          appState.plannedSessions = Array.isArray(parsed.plannedSessions) ? parsed.plannedSessions : [];
-        } else {
-          appState = generateSampleData();
-          saveState(false);
+          state = {
+            guitarLogs: Array.isArray(parsed.guitarLogs) ? parsed.guitarLogs : [],
+            workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
+            plannedSessions: Array.isArray(parsed.plannedSessions) ? parsed.plannedSessions : []
+          };
         }
-      } catch (err) {
-        console.error('Failed to load state:', err);
-        appState = generateSampleData();
-      }
-    }
-
-    // Save to localStorage
-    function saveState(showIndicator = true) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-        if (showIndicator) {
-          const badge = document.getElementById('lastSavedBadge');
-          const now = new Date();
-          badge.textContent = `Saved ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-        }
-      } catch (err) {
-        showToast('Storage quota exceeded! Export a JSON backup.', 'error');
-      }
-    }
-
-    // Toast notification helper
-    function showToast(message, type = 'success') {
-      const toast = document.getElementById('toast');
-      const toastMsg = document.getElementById('toastMessage');
-      const toastIcon = document.getElementById('toastIcon');
-
-      toastMsg.textContent = message;
-      if (type === 'error') {
-        toastIcon.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-red-500 inline-block"></span>`;
-      } else if (type === 'guitar') {
-        toastIcon.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>`;
-      } else {
-        toastIcon.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>`;
-      }
-
-      toast.classList.remove('hidden');
-      requestAnimationFrame(() => {
-        toast.classList.remove('translate-y-4', 'opacity-0');
-      });
-
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => {
-        toast.classList.add('translate-y-4', 'opacity-0');
-        setTimeout(() => toast.classList.add('hidden'), 300);
-      }, 3000);
-    }
-
-    // Custom Confirmation Dialog (Zero native confirm())
-    function openConfirmModal(title, body, onConfirm) {
-      const modal = document.getElementById('confirmModal');
-      document.getElementById('confirmTitle').textContent = title;
-      document.getElementById('confirmBody').textContent = body;
-
-      const okBtn = document.getElementById('confirmOkBtn');
-      const cancelBtn = document.getElementById('confirmCancelBtn');
-
-      const cleanup = () => {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      };
-
-      okBtn.onclick = () => {
-        cleanup();
-        onConfirm();
-      };
-      cancelBtn.onclick = cleanup;
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    // ==================== NAVIGATION ====================
-    function switchTab(tabName) {
-      ['overview', 'plan', 'guitar', 'musculation'].forEach(name => {
-        const view = document.getElementById(`view-${name}`);
-        const btn = document.getElementById(`tab-${name}`);
-        if (name === tabName) {
-          view.classList.remove('hidden');
-          btn.classList.add('bg-gh-bg', 'text-white', 'shadow-sm');
-          btn.classList.remove('text-gh-muted', 'hover:text-white');
-        } else {
-          view.classList.add('hidden');
-          btn.classList.remove('bg-gh-bg', 'text-white', 'shadow-sm');
-          btn.classList.add('text-gh-muted', 'hover:text-white');
-        }
-      });
-
-      if (tabName === 'guitar') {
-        renderGuitarChart();
-      } else if (tabName === 'musculation') {
-        renderWorkoutChart();
-      }
-    }
-
-    // ==================== DATA SYNC & JSON EXPORT/IMPORT ====================
-    function openDataModal() {
-      const m = document.getElementById('dataModal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function closeDataModal() {
-      const m = document.getElementById('dataModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function exportJSON() {
-      const payload = {
-        app: 'Riff & Iron Tracker',
-        exportedAt: new Date().toISOString(),
-        data: appState
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `riff-iron-backup-${getLocalDateString()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('JSON backup downloaded!');
-    }
-
-    function copyJSONToClipboard() {
-      const text = JSON.stringify({ exportedAt: new Date().toISOString(), data: appState }, null, 2);
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        showToast('JSON copied to clipboard!');
       } catch (e) {
-        showToast('Could not copy to clipboard', 'error');
-      }
-      document.body.removeChild(textarea);
-    }
-
-    function importJSON(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          const incoming = parsed.data ? parsed.data : parsed;
-          if (!Array.isArray(incoming.guitarLogs) || !Array.isArray(incoming.workoutLogs)) {
-            throw new Error('Invalid schema');
-          }
-          appState.guitarLogs = incoming.guitarLogs;
-          appState.workoutLogs = incoming.workoutLogs;
-          appState.plannedSessions = Array.isArray(incoming.plannedSessions) ? incoming.plannedSessions : [];
-          saveState();
-          refreshAllUI();
-          closeDataModal();
-          showToast('Backup restored successfully!');
-        } catch (err) {
-          showToast('Invalid JSON backup file format.', 'error');
-        }
-        event.target.value = '';
-      };
-      reader.readAsText(file);
-    }
-
-    function confirmLoadSampleData() {
-      openConfirmModal(
-        'Load Demo Dataset?',
-        'This will replace your current logs with sample Ramones/Metallica guitar logs and strength workouts.',
-        () => {
-          appState = generateSampleData();
-          saveState();
-          refreshAllUI();
-          closeDataModal();
-          showToast('Sample dataset loaded!');
-        }
-      );
-    }
-
-    function confirmClearAllData() {
-      openConfirmModal(
-        'Erase All Logs?',
-        'This will permanently delete all guitar, musculation, and planned sessions stored in your browser. Export a JSON backup first if needed.',
-        () => {
-          appState = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
-          saveState();
-          refreshAllUI();
-          closeDataModal();
-          showToast('All data erased.', 'error');
-        }
-      );
-    }
-
-    // ==================== PREVISION / PLAN MODULE LOGIC ====================
-    function togglePlanTypeFields() {
-      const type = document.getElementById('pType').value;
-      const gFields = document.getElementById('planGuitarFields');
-      const wFields = document.getElementById('planWorkoutFields');
-      if (type === 'guitar') {
-        gFields.classList.remove('hidden');
-        gFields.classList.add('grid');
-        wFields.classList.add('hidden');
-        wFields.classList.remove('grid');
-      } else {
-        wFields.classList.remove('hidden');
-        wFields.classList.add('grid');
-        gFields.classList.add('hidden');
-        gFields.classList.remove('grid');
+        console.error('Failed to load state', e);
       }
     }
 
-    function handlePlanSubmit(e) {
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      ['overview', 'plan', 'guitar', 'musculation'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      });
+    }
+
+    function epley1RM(w, r) {
+      if (!w || !r) return 0;
+      return r === 1 ? w : Math.round(w * (1 + r / 30));
+    }
+
+    function update1RMPreview() {
+      const w = parseFloat(document.getElementById('w-weight').value) || 0;
+      const r = parseInt(document.getElementById('w-reps').value) || 0;
+      const s = parseInt(document.getElementById('w-sets').value) || 0;
+      document.getElementById('preview-1rm').textContent = epley1RM(w, r) + ' kg';
+      document.getElementById('preview-vol').textContent = (w * r * s).toLocaleString() + ' kg';
+    }
+
+    function addPlan(e) {
       e.preventDefault();
-      const editId = document.getElementById('pEditId').value;
-      const type = document.getElementById('pType').value;
-      const base = {
-        id: editId || ('p-' + Date.now()),
-        type,
-        date: document.getElementById('pDate').value,
-        title: document.getElementById('pTitle').value.trim(),
-        note: document.getElementById('pNote').value.trim(),
-        status: 'planned',
-        actual: null
-      };
-
-      if (type === 'guitar') {
-        base.focus = document.getElementById('pFocus').value;
-        base.targetBpm = parseInt(document.getElementById('pTargetBpm').value, 10) || 120;
-        base.targetMinutes = parseInt(document.getElementById('pTargetMinutes').value, 10) || 20;
-      } else {
-        base.split = document.getElementById('pSplit').value;
-        base.targetSets = parseInt(document.getElementById('pTargetSets').value, 10) || 4;
-        base.targetReps = parseInt(document.getElementById('pTargetReps').value, 10) || 8;
-        base.targetWeight = parseFloat(document.getElementById('pTargetWeight').value) || 0;
-      }
-
-      if (editId) {
-        const idx = appState.plannedSessions.findIndex(p => p.id === editId);
-        if (idx !== -1) appState.plannedSessions[idx] = { ...appState.plannedSessions[idx], ...base };
-        cancelPlanEdit();
-        showToast('Planned session updated!');
-      } else {
-        appState.plannedSessions.push(base);
-        document.getElementById('pTitle').value = '';
-        document.getElementById('pNote').value = '';
-        showToast(`Planned ${base.title} for ${base.date}`);
-      }
-
+      state.plannedSessions.push({
+        id: 'p_' + Date.now(),
+        type: document.getElementById('plan-type').value,
+        title: document.getElementById('plan-title').value.trim(),
+        date: document.getElementById('plan-date').value,
+        target: document.getElementById('plan-target').value.trim(),
+        done: false
+      });
+      e.target.reset();
+      document.getElementById('plan-date').value = todayISO();
       saveState();
-      refreshAllUI();
-    }
-
-    function editPlan(id) {
-      const p = appState.plannedSessions.find(item => item.id === id);
-      if (!p) return;
-      switchTab('plan');
-      document.getElementById('pEditId').value = p.id;
-      document.getElementById('pType').value = p.type;
-      togglePlanTypeFields();
-      document.getElementById('pDate').value = p.date;
-      document.getElementById('pTitle').value = p.title;
-      document.getElementById('pNote').value = p.note || '';
-
-      if (p.type === 'guitar') {
-        document.getElementById('pFocus').value = p.focus || 'Downpicking Speed';
-        document.getElementById('pTargetBpm').value = p.targetBpm;
-        document.getElementById('pTargetMinutes').value = p.targetMinutes;
-      } else {
-        document.getElementById('pSplit').value = p.split || 'Push';
-        document.getElementById('pTargetSets').value = p.targetSets;
-        document.getElementById('pTargetReps').value = p.targetReps;
-        document.getElementById('pTargetWeight').value = p.targetWeight;
-      }
-
-      document.getElementById('planFormHeading').textContent = 'Edit Planned Session';
-      document.getElementById('planSubmitBtn').textContent = 'Save Changes';
-      document.getElementById('planCancelEditBtn').classList.remove('hidden');
-      document.getElementById('pTitle').focus();
-    }
-
-    function cancelPlanEdit() {
-      document.getElementById('pEditId').value = '';
-      document.getElementById('pTitle').value = '';
-      document.getElementById('pNote').value = '';
-      document.getElementById('pDate').value = getLocalDateString(0);
-      document.getElementById('planFormHeading').textContent = 'Schedule Prevision / Planned Session';
-      document.getElementById('planSubmitBtn').textContent = '+ Add to Plan';
-      document.getElementById('planCancelEditBtn').classList.add('hidden');
-    }
-
-    function reschedulePlan(id, daysDelta = 1) {
-      const p = appState.plannedSessions.find(item => item.id === id);
-      if (!p) return;
-      const d = new Date(p.date + 'T00:00:00');
-      d.setDate(d.getDate() + daysDelta);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      p.date = `${y}-${m}-${day}`;
-      saveState();
-      refreshAllUI();
-      showToast(`Rescheduled "${p.title}" to ${p.date}`);
     }
 
     function deletePlan(id) {
-      openConfirmModal('Delete Planned Session?', 'Remove this prevision from your schedule?', () => {
-        appState.plannedSessions = appState.plannedSessions.filter(p => p.id !== id);
-        saveState();
-        refreshAllUI();
-        showToast('Planned session deleted');
+      state.plannedSessions = state.plannedSessions.filter(p => p.id !== id);
+      saveState();
+    }
+
+    function openDoneModal(id) {
+      const p = state.plannedSessions.find(x => x.id === id);
+      if (!p) return;
+      activePlanId = id;
+      selectedEffort = 'Solid';
+      document.getElementById('done-modal-title').textContent = `${p.type === 'guitar' ? 'Guitar' : 'Musculation'}: ${p.title}` + (p.target ? ` (Target: ${p.target})` : '');
+      document.getElementById('done-fields-guitar').classList.toggle('hidden', p.type !== 'guitar');
+      document.getElementById('done-fields-musc').classList.toggle('hidden', p.type !== 'musculation');
+      document.getElementById('done-notes').value = '';
+      if (p.type === 'guitar') {
+        const m = (p.target || '').match(/\d+/);
+        document.getElementById('done-g-bpm').value = m ? m[0] : 120;
+        document.getElementById('done-g-mins').value = 20;
+      } else {
+        document.getElementById('done-w-weight').value = 60;
+        document.getElementById('done-w-reps').value = 10;
+        document.getElementById('done-w-sets').value = 3;
+      }
+      document.getElementById('done-modal').classList.remove('hidden');
+    }
+
+    function closeDoneModal() {
+      document.getElementById('done-modal').classList.add('hidden');
+      activePlanId = null;
+    }
+
+    function setEffort(eff) {
+      selectedEffort = eff;
+      document.querySelectorAll('.effort-btn').forEach(btn => {
+        const active = btn.textContent === eff;
+        btn.className = active
+          ? 'effort-btn flex-1 py-1.5 rounded-lg border border-amber-500 bg-amber-500/20 text-amber-300 text-xs'
+          : 'effort-btn flex-1 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs';
       });
     }
 
-    function formatPlanTarget(p) {
-      if (p.type === 'guitar') {
-        return `${p.targetBpm} BPM · ${p.targetMinutes}m`;
-      }
-      return `${p.targetSets}×${p.targetReps} @ ${p.targetWeight}kg`;
-    }
-
-    function formatPlanActual(p) {
-      if (!p.actual) return '—';
-      if (p.type === 'guitar') {
-        return `${p.actual.bpm} BPM · ${p.actual.minutes}m`;
-      }
-      return `${p.actual.sets}×${p.actual.reps} @ ${p.actual.weight}kg`;
-    }
-
-    // Mark Done Modal Helpers
-    function openPlanDoneModal(id) {
-      const p = appState.plannedSessions.find(item => item.id === id);
-      if (!p) return;
-
-      document.getElementById('pdPlanId').value = p.id;
-      document.getElementById('pdTitle').textContent = p.title;
-      document.getElementById('pdTargetSummary').textContent = `Target: ${formatPlanTarget(p)}`;
-      document.getElementById('pdDoneDate').value = getLocalDateString(0);
-      document.getElementById('pdActualNote').value = '';
-
-      const badge = document.getElementById('pdTypeBadge');
-      const gFields = document.getElementById('pdGuitarFields');
-      const wFields = document.getElementById('pdWorkoutFields');
-
-      if (p.type === 'guitar') {
-        badge.textContent = 'Guitar';
-        badge.className = 'inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase mb-1 bg-amber-500/20 text-amber-400';
-        gFields.classList.remove('hidden');
-        gFields.classList.add('grid');
-        wFields.classList.add('hidden');
-        wFields.classList.remove('grid');
-        document.getElementById('pdActualBpm').value = p.targetBpm;
-        document.getElementById('pdActualMinutes').value = p.targetMinutes;
-      } else {
-        badge.textContent = `Musculation · ${p.split}`;
-        badge.className = 'inline-block px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase mb-1 bg-emerald-500/20 text-emerald-400';
-        wFields.classList.remove('hidden');
-        wFields.classList.add('grid');
-        gFields.classList.add('hidden');
-        gFields.classList.remove('grid');
-        document.getElementById('pdActualSets').value = p.targetSets;
-        document.getElementById('pdActualReps').value = p.targetReps;
-        document.getElementById('pdActualWeight').value = p.targetWeight;
-      }
-
-      selectPlanFeeling('Solid');
-      const modal = document.getElementById('planDoneModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closePlanDoneModal() {
-      const modal = document.getElementById('planDoneModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function resetActualToTarget() {
-      const id = document.getElementById('pdPlanId').value;
-      const p = appState.plannedSessions.find(item => item.id === id);
-      if (!p) return;
-      if (p.type === 'guitar') {
-        document.getElementById('pdActualBpm').value = p.targetBpm;
-        document.getElementById('pdActualMinutes').value = p.targetMinutes;
-      } else {
-        document.getElementById('pdActualSets').value = p.targetSets;
-        document.getElementById('pdActualReps').value = p.targetReps;
-        document.getElementById('pdActualWeight').value = p.targetWeight;
-      }
-      showToast('Actual metrics reset to target');
-    }
-
-    function selectPlanFeeling(feeling) {
-      currentPlanFeeling = feeling;
-      document.querySelectorAll('.feeling-btn').forEach(btn => {
-        if (btn.dataset.feeling === feeling) {
-          btn.className = 'feeling-btn py-2 rounded-xl border border-cyan-500/60 bg-cyan-500/15 text-xs font-semibold text-cyan-300 transition';
-        } else {
-          btn.className = 'feeling-btn py-2 rounded-xl border border-gh-border bg-gh-bg text-xs font-semibold text-gh-muted hover:text-white transition';
-        }
-      });
-    }
-
-    function submitPlanDone(e) {
+    function submitDoneModal(e) {
       e.preventDefault();
-      const id = document.getElementById('pdPlanId').value;
-      const p = appState.plannedSessions.find(item => item.id === id);
+      const p = state.plannedSessions.find(x => x.id === activePlanId);
       if (!p) return;
-
-      const doneDate = document.getElementById('pdDoneDate').value || getLocalDateString(0);
-      const userNote = document.getElementById('pdActualNote').value.trim();
-      const combinedNote = `[Plan · ${currentPlanFeeling}]${userNote ? ' ' + userNote : (p.note ? ' ' + p.note : '')}`;
-
-      p.status = 'done';
-      p.doneDate = doneDate;
-
+      p.done = true;
+      const notes = [selectedEffort, document.getElementById('done-notes').value.trim()].filter(Boolean).join(' - ');
       if (p.type === 'guitar') {
-        const bpm = parseInt(document.getElementById('pdActualBpm').value, 10) || p.targetBpm;
-        const minutes = parseInt(document.getElementById('pdActualMinutes').value, 10) || p.targetMinutes;
-        p.actual = { bpm, minutes, feeling: currentPlanFeeling, note: userNote };
-
-        appState.guitarLogs.push({
-          id: 'g-' + Date.now(),
-          date: doneDate,
+        state.guitarLogs.unshift({
+          id: 'g_' + Date.now(),
+          date: todayISO(),
           song: p.title,
-          focus: p.focus || 'Downpicking Speed',
-          currentBpm: bpm,
-          targetBpm: p.targetBpm,
-          minutes,
-          notes: combinedNote
+          bpm: parseInt(document.getElementById('done-g-bpm').value) || 0,
+          minutes: parseInt(document.getElementById('done-g-mins').value) || 0,
+          notes
         });
-        showToast(`Done! Logged ${p.title} @ ${bpm} BPM`, 'guitar');
       } else {
-        const sets = parseInt(document.getElementById('pdActualSets').value, 10) || p.targetSets;
-        const reps = parseInt(document.getElementById('pdActualReps').value, 10) || p.targetReps;
-        const weight = parseFloat(document.getElementById('pdActualWeight').value) || p.targetWeight;
-        const rpeMap = { Easy: 7, Solid: 8, Hard: 9.5 };
-        p.actual = { sets, reps, weight, feeling: currentPlanFeeling, note: userNote };
-
-        appState.workoutLogs.push({
-          id: 'w-' + Date.now(),
-          date: doneDate,
-          split: p.split || 'Push',
+        state.workoutLogs.unshift({
+          id: 'w_' + Date.now(),
+          date: todayISO(),
           exercise: p.title,
-          sets,
-          reps,
-          weight,
-          rpe: rpeMap[currentPlanFeeling] || 8,
-          notes: combinedNote
+          split: 'Full Body',
+          weight: parseFloat(document.getElementById('done-w-weight').value) || 0,
+          reps: parseInt(document.getElementById('done-w-reps').value) || 0,
+          sets: parseInt(document.getElementById('done-w-sets').value) || 1,
+          notes
         });
-        showToast(`Done! Logged ${p.title}: ${sets}×${reps} @ ${weight}kg`);
       }
-
+      closeDoneModal();
       saveState();
-      closePlanDoneModal();
-      refreshAllUI();
     }
 
-    function renderPlanCard(p, todayStr, compact = false) {
-      const isGuitar = p.type === 'guitar';
-      const isOverdue = p.status !== 'done' && p.date < todayStr;
-      const isToday = p.status !== 'done' && p.date === todayStr;
-
-      const statusBadge = isOverdue
-        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-red-500/20 text-red-400">Overdue</span>`
-        : isToday
-        ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-cyan-500/20 text-cyan-300">Today</span>`
-        : `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-gh-surface text-gh-muted">Planned</span>`;
-
-      const typeDot = isGuitar ? 'bg-amber-500' : 'bg-emerald-500';
-      const accentText = isGuitar ? 'text-amber-400' : 'text-emerald-400';
-
-      return `
-        <div class="p-3.5 rounded-xl bg-gh-bg border ${isOverdue ? 'border-red-900/60' : 'border-gh-border'} flex flex-col justify-between gap-2.5">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="w-2 h-2 rounded-full ${typeDot} shrink-0"></span>
-                <span class="text-xs font-semibold text-white truncate">${escapeHtml(p.title)}</span>
-              </div>
-              ${statusBadge}
-            </div>
-            <div class="text-xs font-mono ${accentText}">${formatPlanTarget(p)}</div>
-            <div class="flex items-center justify-between text-[11px] text-gh-muted mt-1">
-              <span class="font-mono">${p.date}</span>
-              ${!compact && p.note ? `<span class="truncate ml-2" title="${escapeHtml(p.note)}">${escapeHtml(p.note)}</span>` : ''}
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 pt-1">
-            <button onclick="openPlanDoneModal('${p.id}')" class="flex-1 py-1.5 px-2.5 rounded-lg ${isGuitar ? 'bg-amber-500 hover:bg-amber-400' : 'bg-emerald-500 hover:bg-emerald-400'} text-gh-bg text-xs font-bold transition">
-              Mark Done
-            </button>
-            <button onclick="reschedulePlan('${p.id}', 1)" title="Skip / +1 day" class="py-1.5 px-2 rounded-lg bg-gh-surface hover:bg-gh-surfaceHover border border-gh-border text-[11px] font-mono text-gh-text transition">
-              +1d
-            </button>
-            ${!compact ? `
-              <button onclick="editPlan('${p.id}')" title="Edit" class="py-1.5 px-2 rounded-lg bg-gh-surface hover:bg-gh-surfaceHover border border-gh-border text-[11px] text-gh-muted hover:text-white transition">Edit</button>
-              <button onclick="deletePlan('${p.id}')" title="Delete" class="py-1.5 px-2 rounded-lg bg-gh-surface hover:bg-gh-surfaceHover border border-gh-border text-[11px] text-gh-muted hover:text-red-400 transition">&times;</button>
-            ` : ''}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderPlanModule() {
-      const todayStr = getLocalDateString(0);
-      const filterType = document.getElementById('planTypeFilter')?.value || 'ALL';
-      const allPlans = appState.plannedSessions || [];
-
-      const pending = allPlans.filter(p => p.status !== 'done');
-      const overdueCount = pending.filter(p => p.date < todayStr).length;
-      const done = allPlans.filter(p => p.status === 'done');
-      const total = allPlans.length;
-      const hitRate = total > 0 ? Math.round((done.length / total) * 100) : 0;
-
-      // Update Nav Badge
-      const navBadge = document.getElementById('navPlanBadge');
-      if (pending.length > 0) {
-        navBadge.textContent = pending.length;
-        navBadge.classList.remove('hidden');
-      } else {
-        navBadge.classList.add('hidden');
-      }
-
-      // Update KPIs
-      document.getElementById('plan-kpi-pending').textContent = pending.length;
-      document.getElementById('plan-kpi-overdue').textContent = overdueCount;
-      document.getElementById('plan-kpi-done').textContent = done.length;
-      document.getElementById('plan-kpi-rate').textContent = `${hitRate}%`;
-
-      // Overview Quick Queue (top 3 pending sorted by date)
-      const ovList = document.getElementById('overview-plan-list');
-      const topPending = [...pending].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-      if (topPending.length === 0) {
-        ovList.innerHTML = `<div class="col-span-full text-xs text-gh-muted py-3">All caught up! No pending planned sessions.</div>`;
-      } else {
-        ovList.innerHTML = topPending.map(p => renderPlanCard(p, todayStr, true)).join('');
-      }
-
-      // Full Queue Grouped
-      const filteredPending = pending
-        .filter(p => filterType === 'ALL' || p.type === filterType)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      const overdue = filteredPending.filter(p => p.date < todayStr);
-      const today = filteredPending.filter(p => p.date === todayStr);
-      const upcoming = filteredPending.filter(p => p.date > todayStr);
-
-      const groupsEl = document.getElementById('planGroupsContainer');
-      const groupBlock = (label, items, colorClass) => {
-        if (items.length === 0) return '';
-        return `
-          <div>
-            <h4 class="text-xs font-mono uppercase tracking-wider ${colorClass} mb-2.5">${label} (${items.length})</h4>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${items.map(p => renderPlanCard(p, todayStr, false)).join('')}
-            </div>
-          </div>
-        `;
-      };
-
-      const html =
-        groupBlock('Overdue', overdue, 'text-red-400') +
-        groupBlock('Today', today, 'text-cyan-400') +
-        groupBlock('Upcoming', upcoming, 'text-gh-muted');
-
-      groupsEl.innerHTML = html || `<p class="text-xs text-gh-muted py-4 text-center">No pending sessions in your plan. Add one above!</p>`;
-
-      // Completed List (Planned -> Actual side by side)
-      const completedEl = document.getElementById('planCompletedList');
-      const sortedDone = [...done].sort((a, b) => (b.doneDate || b.date).localeCompare(a.doneDate || a.date));
-      if (sortedDone.length === 0) {
-        completedEl.innerHTML = `<p class="text-xs text-gh-muted py-4">No completed plans yet.</p>`;
-      } else {
-        completedEl.innerHTML = sortedDone.map(p => {
-          const isGuitar = p.type === 'guitar';
-          const feeling = p.actual?.feeling ? ` · ${p.actual.feeling}` : '';
-          return `
-            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div class="flex items-start gap-3">
-                <span class="mt-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 shrink-0">DONE</span>
-                <div>
-                  <div class="text-sm font-semibold text-white">${escapeHtml(p.title)}</div>
-                  <div class="text-xs font-mono text-gh-muted mt-0.5">
-                    Plan: <span class="text-gh-text">${formatPlanTarget(p)}</span>
-                    &rarr;
-                    Done: <span class="${isGuitar ? 'text-amber-400' : 'text-emerald-400'} font-bold">${formatPlanActual(p)}</span>${escapeHtml(feeling)}
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-center gap-3 shrink-0">
-                <span class="text-xs font-mono text-gh-muted">${p.doneDate || p.date}</span>
-                <button onclick="deletePlan('${p.id}')" class="text-xs text-gh-muted hover:text-red-400 transition">Delete</button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    }
-
-    // ==================== WEB AUDIO METRONOME ====================
-    function playClickSound(isDownbeat) {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(isDownbeat ? 1100 : 780, audioCtx.currentTime);
-
-      gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.055);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.06);
-    }
-
-    function updateBeatVisual(beatIdx) {
-      const dots = document.querySelectorAll('#beatLights .beat-dot');
-      dots.forEach((dot, idx) => {
-        dot.classList.remove('bg-amber-400', 'bg-white', 'beat-active', 'border-amber-400');
-        dot.classList.add('bg-gh-bg', 'border-gh-border');
-        if (idx === beatIdx) {
-          dot.classList.remove('bg-gh-bg', 'border-gh-border');
-          dot.classList.add(idx === 0 ? 'bg-white' : 'bg-amber-400', 'border-amber-400', 'beat-active');
-        }
-      });
-    }
-
-    function toggleMetronome() {
-      const btn = document.getElementById('metroToggleBtn');
-      const label = document.getElementById('metroBtnLabel');
-      const icon = document.getElementById('metroPlayIcon');
-
-      if (metroIsPlaying) {
-        clearInterval(metroTimerId);
-        metroIsPlaying = false;
-        currentBeat = 0;
-        label.textContent = 'Start Click';
-        btn.classList.remove('bg-red-500', 'hover:bg-red-400', 'text-white');
-        btn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'text-gh-bg');
-        icon.innerHTML = `<path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/>`;
-        updateBeatVisual(-1);
-      } else {
-        metroIsPlaying = true;
-        currentBeat = 0;
-        label.textContent = 'Stop Click';
-        btn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'text-gh-bg');
-        btn.classList.add('bg-red-500', 'hover:bg-red-400', 'text-white');
-        icon.innerHTML = `<rect x="5" y="4" width="10" height="12" rx="1.5"/>`;
-
-        const tick = () => {
-          playClickSound(currentBeat === 0);
-          updateBeatVisual(currentBeat);
-          currentBeat = (currentBeat + 1) % 4;
-        };
-        tick();
-        const intervalMs = (60 / metroBpm) * 1000;
-        metroTimerId = setInterval(tick, intervalMs);
-      }
-    }
-
-    function setMetroBpm(val) {
-      const clamped = Math.max(40, Math.min(260, parseInt(val, 10) || 120));
-      metroBpm = clamped;
-      document.getElementById('metroBpmInput').value = clamped;
-      document.getElementById('metroBpmSlider').value = clamped;
-      if (metroIsPlaying) {
-        toggleMetronome();
-        toggleMetronome();
-      }
-    }
-
-    function adjustMetroBpm(delta) {
-      setMetroBpm(metroBpm + delta);
-    }
-
-    function syncMetroToForm() {
-      document.getElementById('gCurrentBpm').value = metroBpm;
-      showToast(`Copied ${metroBpm} BPM into practice form`, 'guitar');
-    }
-
-    // ==================== GUITAR MODULE LOGIC ====================
-    function handleGuitarSubmit(e) {
+    function addGuitarLog(e) {
       e.preventDefault();
-      const entry = {
-        id: 'g-' + Date.now(),
-        date: document.getElementById('gDate').value,
-        song: document.getElementById('gSong').value.trim(),
-        focus: document.getElementById('gFocus').value,
-        currentBpm: parseInt(document.getElementById('gCurrentBpm').value, 10),
-        targetBpm: parseInt(document.getElementById('gTargetBpm').value, 10),
-        minutes: parseInt(document.getElementById('gMinutes').value, 10),
-        notes: document.getElementById('gNotes').value.trim()
-      };
-
-      appState.guitarLogs.push(entry);
+      state.guitarLogs.unshift({
+        id: 'g_' + Date.now(),
+        date: document.getElementById('g-date').value,
+        song: document.getElementById('g-song').value.trim(),
+        bpm: parseInt(document.getElementById('g-bpm').value) || 0,
+        minutes: parseInt(document.getElementById('g-mins').value) || 0,
+        notes: document.getElementById('g-notes').value.trim()
+      });
+      e.target.reset();
+      document.getElementById('g-date').value = todayISO();
       saveState();
-      document.getElementById('gNotes').value = '';
-      refreshAllUI();
-      showToast(`Logged ${entry.song} @ ${entry.currentBpm} BPM`, 'guitar');
     }
 
     function deleteGuitarLog(id) {
-      openConfirmModal('Delete Guitar Log?', 'Remove this practice entry permanently?', () => {
-        appState.guitarLogs = appState.guitarLogs.filter(item => item.id !== id);
-        saveState();
-        refreshAllUI();
-        showToast('Guitar log deleted');
-      });
-    }
-
-    function renderGuitarModule() {
-      const sorted = [...appState.guitarLogs].sort((a, b) => b.date.localeCompare(a.date));
-
-      // Populate datalist suggestions
-      const uniqueSongs = [...new Set(appState.guitarLogs.map(g => g.song))];
-      const datalist = document.getElementById('songSuggestions');
-      datalist.innerHTML = uniqueSongs.map(s => `<option value="${escapeHtml(s)}">`).join('');
-
-      // Group by song to compute latest BPM vs highest Target BPM
-      const songMap = {};
-      [...appState.guitarLogs].sort((a, b) => a.date.localeCompare(b.date)).forEach(log => {
-        if (!songMap[log.song]) {
-          songMap[log.song] = {
-            song: log.song,
-            bestCleanBpm: log.currentBpm,
-            latestBpm: log.currentBpm,
-            targetBpm: log.targetBpm,
-            totalMinutes: 0,
-            sessions: 0
-          };
-        }
-        const entry = songMap[log.song];
-        entry.latestBpm = log.currentBpm;
-        entry.bestCleanBpm = Math.max(entry.bestCleanBpm, log.currentBpm);
-        entry.targetBpm = log.targetBpm;
-        entry.totalMinutes += log.minutes;
-        entry.sessions += 1;
-      });
-
-      const songsArr = Object.values(songMap);
-
-      // Render Mastery List in Guitar Tab
-      const masteryContainer = document.getElementById('guitarMasteryList');
-      if (songsArr.length === 0) {
-        masteryContainer.innerHTML = `<p class="text-xs text-gh-muted py-6 text-center">No guitar songs logged yet. Add your first riff above!</p>`;
-      } else {
-        masteryContainer.innerHTML = songsArr.map(s => {
-          const pct = Math.min(100, Math.round((s.bestCleanBpm / s.targetBpm) * 100));
-          return `
-            <div onclick="selectGuitarChartSong('${escapeJs(s.song)}')" class="p-3.5 rounded-xl bg-gh-bg border border-gh-border hover:border-amber-500/60 transition cursor-pointer">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <span class="text-sm font-semibold text-white truncate">${escapeHtml(s.song)}</span>
-                <span class="text-xs font-mono font-bold text-amber-400 shrink-0">${s.bestCleanBpm} / ${s.targetBpm} BPM</span>
-              </div>
-              <div class="w-full h-2 rounded-full bg-gh-surface overflow-hidden mb-1.5">
-                <div class="h-full bg-gradient-to-r from-amber-600 to-amber-400 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
-              </div>
-              <div class="flex justify-between text-[11px] font-mono text-gh-muted">
-                <span>${pct}% of target tempo</span>
-                <span>${s.totalMinutes} mins (${s.sessions}x)</span>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // Populate Chart Song Selector
-      const chartSelect = document.getElementById('guitarChartSelect');
-      const prevSelected = chartSelect.value;
-      chartSelect.innerHTML = songsArr.length
-        ? songsArr.map(s => `<option value="${escapeHtml(s.song)}">${escapeHtml(s.song)}</option>`).join('')
-        : `<option value="">No Data</option>`;
-      if (prevSelected && songsArr.some(s => s.song === prevSelected)) {
-        chartSelect.value = prevSelected;
-      }
-
-      // Render History Table
-      const tbody = document.getElementById('guitarHistoryBody');
-      if (sorted.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-xs text-gh-muted">No practice sessions logged yet.</td></tr>`;
-      } else {
-        tbody.innerHTML = sorted.map(log => {
-          const pct = Math.min(100, Math.round((log.currentBpm / log.targetBpm) * 100));
-          return `
-            <tr class="hover:bg-gh-bg/60 transition">
-              <td class="py-3 px-3 font-mono text-xs text-gh-muted whitespace-nowrap">${log.date}</td>
-              <td class="py-3 px-3 font-semibold text-white">${escapeHtml(log.song)}</td>
-              <td class="py-3 px-3 text-xs text-gh-muted">${escapeHtml(log.focus)}</td>
-              <td class="py-3 px-3 font-mono text-xs whitespace-nowrap">
-                <span class="text-amber-400 font-bold">${log.currentBpm}</span>
-                <span class="text-gh-muted">/ ${log.targetBpm} BPM (${pct}%)</span>
-              </td>
-              <td class="py-3 px-3 font-mono text-xs text-gh-text">${log.minutes}m</td>
-              <td class="py-3 px-3 text-xs text-gh-muted max-w-xs truncate" title="${escapeHtml(log.notes || '')}">${escapeHtml(log.notes || '—')}</td>
-              <td class="py-3 px-3 text-right">
-                <button onclick="deleteGuitarLog('${log.id}')" class="text-xs text-gh-muted hover:text-red-400 transition px-2 py-1">Delete</button>
-              </td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      renderGuitarChart();
-    }
-
-    function selectGuitarChartSong(songName) {
-      const sel = document.getElementById('guitarChartSelect');
-      sel.value = songName;
-      renderGuitarChart();
-    }
-
-    function renderGuitarChart() {
-      const canvas = document.getElementById('guitarChartCanvas');
-      if (!canvas || typeof Chart === 'undefined') return;
-
-      const selectedSong = document.getElementById('guitarChartSelect').value;
-      const logs = appState.guitarLogs
-        .filter(g => g.song === selectedSong)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      if (guitarChartInstance) {
-        guitarChartInstance.destroy();
-      }
-
-      const labels = logs.map(l => l.date);
-      const cleanData = logs.map(l => l.currentBpm);
-      const targetData = logs.map(l => l.targetBpm);
-
-      guitarChartInstance = new Chart(canvas, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Clean BPM',
-              data: cleanData,
-              borderColor: '#f59e0b',
-              backgroundColor: 'rgba(245, 158, 11, 0.15)',
-              borderWidth: 2.5,
-              tension: 0.25,
-              fill: true,
-              pointRadius: 4,
-              pointBackgroundColor: '#f59e0b'
-            },
-            {
-              label: 'Target Goal BPM',
-              data: targetData,
-              borderColor: '#8b949e',
-              borderDash: [5, 5],
-              borderWidth: 1.5,
-              pointRadius: 0,
-              fill: false
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              labels: { color: '#8b949e', font: { family: 'Inter', size: 11 } }
-            }
-          },
-          scales: {
-            x: {
-              ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 } },
-              grid: { color: '#30363d' }
-            },
-            y: {
-              ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 } },
-              grid: { color: '#30363d' }
-            }
-          }
-        }
-      });
-    }
-
-    // ==================== MUSCULATION MODULE LOGIC ====================
-    function calculateEpley1RM(weight, reps) {
-      if (reps <= 1) return weight;
-      return weight * (1 + reps / 30);
-    }
-
-    function updateLiveCalc() {
-      const sets = parseFloat(document.getElementById('wSets').value) || 0;
-      const reps = parseFloat(document.getElementById('wReps').value) || 0;
-      const weight = parseFloat(document.getElementById('wWeight').value) || 0;
-
-      const est1RM = calculateEpley1RM(weight, reps);
-      const volume = sets * reps * weight;
-
-      document.getElementById('liveEst1RM').textContent = `${est1RM.toFixed(1)} kg`;
-      document.getElementById('liveVolume').textContent = `${Math.round(volume).toLocaleString()} kg`;
-    }
-
-    function handleWorkoutSubmit(e) {
-      e.preventDefault();
-      const entry = {
-        id: 'w-' + Date.now(),
-        date: document.getElementById('wDate').value,
-        split: document.getElementById('wSplit').value,
-        exercise: document.getElementById('wExercise').value.trim(),
-        sets: parseInt(document.getElementById('wSets').value, 10),
-        reps: parseInt(document.getElementById('wReps').value, 10),
-        weight: parseFloat(document.getElementById('wWeight').value),
-        rpe: parseFloat(document.getElementById('wRpe').value) || null,
-        notes: document.getElementById('wNotes').value.trim()
-      };
-
-      appState.workoutLogs.push(entry);
+      state.guitarLogs = state.guitarLogs.filter(g => g.id !== id);
       saveState();
-      document.getElementById('wNotes').value = '';
-      refreshAllUI();
-      showToast(`Logged ${entry.exercise}: ${entry.sets}x${entry.reps} @ ${entry.weight}kg`);
+    }
+
+    function addWorkoutLog(e) {
+      e.preventDefault();
+      state.workoutLogs.unshift({
+        id: 'w_' + Date.now(),
+        date: document.getElementById('w-date').value,
+        exercise: document.getElementById('w-exercise').value.trim(),
+        split: document.getElementById('w-split').value,
+        weight: parseFloat(document.getElementById('w-weight').value) || 0,
+        reps: parseInt(document.getElementById('w-reps').value) || 0,
+        sets: parseInt(document.getElementById('w-sets').value) || 1,
+        notes: ''
+      });
+      e.target.reset();
+      document.getElementById('w-date').value = todayISO();
+      document.getElementById('w-sets').value = 3;
+      update1RMPreview();
+      saveState();
     }
 
     function deleteWorkoutLog(id) {
-      openConfirmModal('Delete Workout Entry?', 'Remove this strength training entry permanently?', () => {
-        appState.workoutLogs = appState.workoutLogs.filter(item => item.id !== id);
-        saveState();
-        refreshAllUI();
-        showToast('Workout log deleted');
-      });
+      state.workoutLogs = state.workoutLogs.filter(w => w.id !== id);
+      saveState();
     }
 
-    function renderMusculationModule() {
-      // Populate exercise autocomplete
-      const uniqueExercises = [...new Set(appState.workoutLogs.map(w => w.exercise))];
-      document.getElementById('exerciseSuggestions').innerHTML = uniqueExercises
-        .map(ex => `<option value="${escapeHtml(ex)}">`)
-        .join('');
-
-      // Compute PRs per exercise
-      const prMap = {};
-      appState.workoutLogs.forEach(w => {
-        const est1RM = calculateEpley1RM(w.weight, w.reps);
-        if (!prMap[w.exercise]) {
-          prMap[w.exercise] = {
-            exercise: w.exercise,
-            split: w.split,
-            maxWeight: w.weight,
-            bestEst1RM: est1RM,
-            bestSet: `${w.sets}×${w.reps} @ ${w.weight}kg`,
-            date: w.date
-          };
-        } else {
-          if (est1RM > prMap[w.exercise].bestEst1RM) {
-            prMap[w.exercise].bestEst1RM = est1RM;
-            prMap[w.exercise].bestSet = `${w.sets}×${w.reps} @ ${w.weight}kg`;
-            prMap[w.exercise].date = w.date;
-          }
-          if (w.weight > prMap[w.exercise].maxWeight) {
-            prMap[w.exercise].maxWeight = w.weight;
-          }
+    // Metronome
+    function updateMetroBpm(val) {
+      document.getElementById('metro-bpm-display').textContent = val;
+      if (metroTimer) { stopMetronome(); startMetronome(); }
+    }
+    function useMetroBpm() {
+      document.getElementById('g-bpm').value = document.getElementById('metro-bpm').value;
+    }
+    function playClick(accent) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = accent ? 1000 : 750;
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+    }
+    function startMetronome() {
+      const bpm = parseInt(document.getElementById('metro-bpm').value) || 120;
+      metroBeat = 0;
+      const tick = () => {
+        for (let i = 0; i < 4; i++) {
+          const dot = document.getElementById('beat-' + i);
+          dot.className = i === metroBeat
+            ? (i === 0 ? 'w-4 h-4 rounded-full bg-amber-400 shadow' : 'w-4 h-4 rounded-full bg-emerald-400 shadow')
+            : 'w-4 h-4 rounded-full bg-slate-800 border border-slate-700';
         }
-      });
+        playClick(metroBeat === 0);
+        metroBeat = (metroBeat + 1) % 4;
+      };
+      tick();
+      metroTimer = setInterval(tick, (60 / bpm) * 1000);
+      document.getElementById('metro-toggle').textContent = 'Stop';
+    }
+    function stopMetronome() {
+      clearInterval(metroTimer);
+      metroTimer = null;
+      document.getElementById('metro-toggle').textContent = 'Start';
+      for (let i = 0; i < 4; i++) document.getElementById('beat-' + i).className = 'w-4 h-4 rounded-full bg-slate-800 border border-slate-700';
+    }
+    function toggleMetronome() {
+      if (metroTimer) stopMetronome(); else startMetronome();
+    }
 
-      const prs = Object.values(prMap).sort((a, b) => b.bestEst1RM - a.bestEst1RM);
+    // Sync / Backup
+    function openSyncModal() {
+      document.getElementById('sync-textarea').value = JSON.stringify(state, null, 2);
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+    function closeSyncModal() { document.getElementById('sync-modal').classList.add('hidden'); }
+    function exportJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tracker-backup-${todayISO()}.json`;
+      a.click();
+    }
+    function copyJson() {
+      navigator.clipboard.writeText(JSON.stringify(state, null, 2));
+      alert('JSON copied to clipboard.');
+    }
+    function applyImportedData(parsed) {
+      state = {
+        guitarLogs: Array.isArray(parsed.guitarLogs) ? parsed.guitarLogs : [],
+        workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
+        plannedSessions: Array.isArray(parsed.plannedSessions) ? parsed.plannedSessions : []
+      };
+      saveState();
+      closeSyncModal();
+    }
+    function importJsonFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try { applyImportedData(JSON.parse(ev.target.result)); }
+        catch { alert('Invalid JSON file.'); }
+      };
+      reader.readAsText(file);
+    }
+    function importRawJson() {
+      try { applyImportedData(JSON.parse(document.getElementById('sync-textarea').value)); }
+      catch { alert('Invalid JSON in textbox.'); }
+    }
+    function clearAllData() {
+      if (!confirm('Clear all local logs and plans?')) return;
+      state = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
+      saveState();
+      closeSyncModal();
+    }
 
-      // Render PR Board in Musculation Tab
-      const prContainer = document.getElementById('prBoardList');
-      if (prs.length === 0) {
-        prContainer.innerHTML = `<p class="text-xs text-gh-muted py-6 text-center">No lifts logged yet. Record your first set above!</p>`;
+    // Rendering
+    function renderOverview() {
+      const today = todayISO();
+      const sevenDaysAgo = new Date(); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+      const cut = sevenDaysAgo.toISOString().split('T')[0];
+
+      const gMins = state.guitarLogs.filter(g => g.date >= cut).reduce((s, g) => s + (g.minutes || 0), 0);
+      const wTon = state.workoutLogs.filter(w => w.date >= cut).reduce((s, w) => s + (w.weight * w.reps * w.sets), 0);
+      document.getElementById('stat-guitar-mins').textContent = gMins;
+      document.getElementById('stat-tonnage').textContent = Math.round(wTon).toLocaleString();
+
+      const activeDates = new Set([...state.guitarLogs.map(g => g.date), ...state.workoutLogs.map(w => w.date)]);
+      let streak = 0;
+      const d = new Date();
+      while (activeDates.has(d.toISOString().split('T')[0])) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      }
+      document.getElementById('stat-streak').textContent = streak;
+
+      // 16-week heatmap
+      const grid = document.getElementById('heatmap-grid');
+      grid.innerHTML = '';
+      const gSet = new Set(state.guitarLogs.map(g => g.date));
+      const wSet = new Set(state.workoutLogs.map(w => w.date));
+      const start = new Date(); start.setDate(start.getDate() - 111);
+      for (let w = 0; w < 16; w++) {
+        const col = document.createElement('div');
+        col.className = 'flex flex-col gap-1';
+        for (let day = 0; day < 7; day++) {
+          const cur = new Date(start);
+          cur.setDate(start.getDate() + w * 7 + day);
+          const iso = cur.toISOString().split('T')[0];
+          const hasG = gSet.has(iso), hasW = wSet.has(iso);
+          const cell = document.createElement('div');
+          cell.title = `${iso}: ${hasG && hasW ? 'Guitar + Musculation' : hasG ? 'Guitar' : hasW ? 'Musculation' : 'Rest'}`;
+          cell.className = 'heatmap-cell ' + (hasG && hasW ? 'bg-sky-400' : hasG ? 'bg-amber-500' : hasW ? 'bg-emerald-500' : 'bg-slate-800');
+          col.appendChild(cell);
+        }
+        grid.appendChild(col);
+      }
+
+      // Upcoming queue
+      const pending = state.plannedSessions.filter(p => !p.done).sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById('plan-badge').textContent = pending.length;
+      const qEl = document.getElementById('overview-queue');
+      if (pending.length === 0) {
+        qEl.innerHTML = '<p class="text-xs text-slate-400">No planned sessions yet. Add one in the Plan tab or import your JSON file via Sync / Backup.</p>';
       } else {
-        prContainer.innerHTML = prs.map(pr => `
-          <div onclick="selectWorkoutChartExercise('${escapeJs(pr.exercise)}')" class="p-3.5 rounded-xl bg-gh-bg border border-gh-border hover:border-emerald-500/60 transition cursor-pointer">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="text-sm font-semibold text-white truncate">${escapeHtml(pr.exercise)}</span>
-              <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">${escapeHtml(pr.split)}</span>
+        qEl.innerHTML = pending.slice(0, 5).map(p => `
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2">
+            <div>
+              <span class="text-[10px] px-1.5 py-0.5 rounded ${p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} uppercase font-semibold mr-2">${p.type}</span>
+              <span class="text-sm font-medium">${p.title}</span>
+              <span class="text-xs text-slate-400 ml-2">${p.date}${p.target ? ' &bull; ' + p.target : ''}</span>
             </div>
-            <div class="flex items-baseline justify-between mt-1.5">
-              <span class="text-xs text-gh-muted">Best: <strong class="text-gh-text font-mono">${pr.bestSet}</strong></span>
-              <span class="text-xs font-mono font-bold text-emerald-400">Est. 1RM: ${pr.bestEst1RM.toFixed(1)} kg</span>
-            </div>
+            <button onclick="openDoneModal('${p.id}')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-md">Mark Done</button>
           </div>
         `).join('');
       }
-
-      // Populate Chart Exercise Dropdown
-      const chartSelect = document.getElementById('workoutChartSelect');
-      const prevEx = chartSelect.value;
-      chartSelect.innerHTML = prs.length
-        ? prs.map(p => `<option value="${escapeHtml(p.exercise)}">${escapeHtml(p.exercise)}</option>`).join('')
-        : `<option value="">No Data</option>`;
-      if (prevEx && prs.some(p => p.exercise === prevEx)) {
-        chartSelect.value = prevEx;
-      }
-
-      renderWorkoutHistory();
-      renderWorkoutChart();
     }
 
-    function renderWorkoutHistory() {
-      const splitFilter = document.getElementById('splitFilterSelect').value;
-      const filtered = appState.workoutLogs
-        .filter(w => splitFilter === 'ALL' || w.split === splitFilter)
-        .sort((a, b) => b.date.localeCompare(a.date));
+    function renderPlan() {
+      const today = todayISO();
+      const pending = state.plannedSessions.filter(p => !p.done).sort((a, b) => a.date.localeCompare(b.date));
+      const groups = {
+        Overdue: pending.filter(p => p.date < today),
+        Today: pending.filter(p => p.date === today),
+        Upcoming: pending.filter(p => p.date > today)
+      };
+      const container = document.getElementById('plan-list');
+      container.innerHTML = Object.entries(groups).map(([label, items]) => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 mb-3">${label} (${items.length})</h3>
+          ${items.length === 0 ? '<p class="text-xs text-slate-500">Empty</p>' : items.map(p => `
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/60 last:border-0 py-2">
+              <div>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} uppercase font-semibold mr-2">${p.type}</span>
+                <span class="text-sm font-medium">${p.title}</span>
+                <span class="text-xs text-slate-400 ml-2">${p.date}${p.target ? ' &bull; ' + p.target : ''}</span>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="openDoneModal('${p.id}')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-md">Mark Done</button>
+                <button onclick="deletePlan('${p.id}')" class="px-2 py-1 text-slate-400 hover:text-rose-400 text-xs">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `).join('');
+    }
 
-      const tbody = document.getElementById('workoutHistoryBody');
-      if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-xs text-gh-muted">No workouts match this filter.</td></tr>`;
+    function renderGuitar() {
+      const tbody = document.getElementById('guitar-logs-body');
+      if (state.guitarLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-xs text-slate-500">No guitar logs yet.</td></tr>';
         return;
       }
+      tbody.innerHTML = state.guitarLogs.map(g => `
+        <tr>
+          <td class="py-2 pr-3 text-slate-400 whitespace-nowrap">${g.date}</td>
+          <td class="py-2 pr-3 font-medium">${g.song}</td>
+          <td class="py-2 pr-3 text-amber-400">${g.bpm}</td>
+          <td class="py-2 pr-3">${g.minutes} min</td>
+          <td class="py-2 pr-3 text-slate-400 text-xs">${g.notes || ''}</td>
+          <td class="py-2 text-right"><button onclick="deleteGuitarLog('${g.id}')" class="text-xs text-slate-500 hover:text-rose-400">Delete</button></td>
+        </tr>
+      `).join('');
+    }
 
-      tbody.innerHTML = filtered.map(w => {
-        const est1RM = calculateEpley1RM(w.weight, w.reps);
-        const volume = w.sets * w.reps * w.weight;
-        return `
-          <tr class="hover:bg-gh-bg/60 transition">
-            <td class="py-3 px-3 font-mono text-xs text-gh-muted whitespace-nowrap">${w.date}</td>
-            <td class="py-3 px-3">
-              <span class="px-2 py-0.5 rounded text-[11px] font-mono bg-emerald-500/10 text-emerald-400">${escapeHtml(w.split)}</span>
-            </td>
-            <td class="py-3 px-3 font-semibold text-white">${escapeHtml(w.exercise)}</td>
-            <td class="py-3 px-3 font-mono text-xs text-gh-text whitespace-nowrap">${w.sets} &times; ${w.reps} @ <strong class="text-emerald-400">${w.weight}kg</strong></td>
-            <td class="py-3 px-3 font-mono text-xs text-emerald-400 font-semibold">${est1RM.toFixed(1)} kg</td>
-            <td class="py-3 px-3 font-mono text-xs text-gh-muted">${Math.round(volume).toLocaleString()} kg</td>
-            <td class="py-3 px-3 text-xs text-gh-muted max-w-xs truncate" title="${escapeHtml(w.notes || '')}">${escapeHtml(w.notes || '—')}</td>
-            <td class="py-3 px-3 text-right">
-              <button onclick="deleteWorkoutLog('${w.id}')" class="text-xs text-gh-muted hover:text-red-400 transition px-2 py-1">Delete</button>
-            </td>
+    function renderMusculation() {
+      const filter = document.getElementById('w-filter').value;
+      const logs = filter === 'All' ? state.workoutLogs : state.workoutLogs.filter(w => w.split === filter);
+      const tbody = document.getElementById('workout-logs-body');
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-xs text-slate-500">No workout logs yet.</td></tr>';
+      } else {
+        tbody.innerHTML = logs.map(w => `
+          <tr>
+            <td class="py-2 pr-3 text-slate-400 whitespace-nowrap">${w.date}</td>
+            <td class="py-2 pr-3 font-medium">${w.exercise}</td>
+            <td class="py-2 pr-3 text-xs text-slate-300">${w.split}</td>
+            <td class="py-2 pr-3">${w.sets} &times; ${w.reps} @ ${w.weight} kg</td>
+            <td class="py-2 pr-3 text-emerald-400 font-medium">${epley1RM(w.weight, w.reps)} kg</td>
+            <td class="py-2 text-right"><button onclick="deleteWorkoutLog('${w.id}')" class="text-xs text-slate-500 hover:text-rose-400">Delete</button></td>
           </tr>
-        `;
-      }).join('');
-    }
-
-    function selectWorkoutChartExercise(exName) {
-      document.getElementById('workoutChartSelect').value = exName;
-      renderWorkoutChart();
-    }
-
-    function renderWorkoutChart() {
-      const canvas = document.getElementById('workoutChartCanvas');
-      if (!canvas || typeof Chart === 'undefined') return;
-
-      const selectedEx = document.getElementById('workoutChartSelect').value;
-      const logs = appState.workoutLogs
-        .filter(w => w.exercise === selectedEx)
-        .sort((a, b) => a.date.localeCompare(b.date));
-
-      if (workoutChartInstance) {
-        workoutChartInstance.destroy();
-      }
-
-      const labels = logs.map(l => l.date);
-      const weightData = logs.map(l => l.weight);
-      const e1rmData = logs.map(l => Number(calculateEpley1RM(l.weight, l.reps).toFixed(1)));
-
-      workoutChartInstance = new Chart(canvas, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Est. 1RM (kg)',
-              data: e1rmData,
-              borderColor: '#10b981',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              borderWidth: 2.5,
-              tension: 0.25,
-              fill: true,
-              pointRadius: 4,
-              pointBackgroundColor: '#10b981'
-            },
-            {
-              label: 'Working Weight (kg)',
-              data: weightData,
-              borderColor: '#38bdf8',
-              borderDash: [4, 4],
-              borderWidth: 2,
-              tension: 0.2,
-              pointRadius: 3,
-              pointBackgroundColor: '#38bdf8',
-              fill: false
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              labels: { color: '#8b949e', font: { family: 'Inter', size: 11 } }
-            }
-          },
-          scales: {
-            x: {
-              ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 } },
-              grid: { color: '#30363d' }
-            },
-            y: {
-              ticks: { color: '#8b949e', font: { family: 'JetBrains Mono', size: 10 } },
-              grid: { color: '#30363d' }
-            }
-          }
-        }
-      });
-    }
-
-    // ==================== OVERVIEW DASHBOARD & HEATMAP ====================
-    function renderOverview() {
-      // Build daily map
-      const dailyActivity = {};
-      appState.guitarLogs.forEach(g => {
-        if (!dailyActivity[g.date]) dailyActivity[g.date] = { guitar: 0, workout: 0, details: [] };
-        dailyActivity[g.date].guitar += g.minutes;
-        dailyActivity[g.date].details.push(`🎸 ${g.song} (${g.currentBpm} BPM)`);
-      });
-      appState.workoutLogs.forEach(w => {
-        if (!dailyActivity[w.date]) dailyActivity[w.date] = { guitar: 0, workout: 0, details: [] };
-        dailyActivity[w.date].workout += 1;
-        dailyActivity[w.date].details.push(`🏋️ ${w.exercise} (${w.sets}×${w.reps} @ ${w.weight}kg)`);
-      });
-
-      // Calculate Streak (consecutive days ending today or yesterday)
-      let streak = 0;
-      const todayStr = getLocalDateString(0);
-      const yesterdayStr = getLocalDateString(-1);
-      let checkOffset = dailyActivity[todayStr] ? 0 : (dailyActivity[yesterdayStr] ? -1 : null);
-
-      if (checkOffset !== null) {
-        while (true) {
-          const dStr = getLocalDateString(checkOffset);
-          if (dailyActivity[dStr]) {
-            streak++;
-            checkOffset--;
-          } else {
-            break;
-          }
-        }
-      }
-
-      document.getElementById('kpi-streak').textContent = streak;
-      document.getElementById('kpi-streak-sub').textContent = streak > 0
-        ? `Active ${streak}-day momentum!`
-        : 'Log a session today to start a streak';
-
-      // Total Sessions
-      const totalGuitar = appState.guitarLogs.length;
-      const totalWorkout = appState.workoutLogs.length;
-      document.getElementById('kpi-sessions').textContent = totalGuitar + totalWorkout;
-      document.getElementById('kpi-sessions-sub').textContent = `${totalGuitar} guitar · ${totalWorkout} strength`;
-
-      // 7-day rolling metrics
-      const sevenDaysAgo = getLocalDateString(-7);
-      const recentGuitar = appState.guitarLogs.filter(g => g.date >= sevenDaysAgo);
-      const recentMins = recentGuitar.reduce((acc, g) => acc + g.minutes, 0);
-      const topBpm = appState.guitarLogs.reduce((max, g) => Math.max(max, g.currentBpm), 0);
-
-      document.getElementById('kpi-guitar-mins').textContent = recentMins;
-      document.getElementById('kpi-guitar-sub').textContent = topBpm > 0 ? `Top clean speed: ${topBpm} BPM` : 'No BPM logged yet';
-
-      const recentWorkouts = appState.workoutLogs.filter(w => w.date >= sevenDaysAgo);
-      const recentVol = recentWorkouts.reduce((acc, w) => acc + (w.sets * w.reps * w.weight), 0);
-      const recentSets = recentWorkouts.reduce((acc, w) => acc + w.sets, 0);
-
-      document.getElementById('kpi-iron-vol').textContent = Math.round(recentVol).toLocaleString();
-      document.getElementById('kpi-iron-sub').textContent = `${recentSets} working sets this week`;
-
-      // Render 16-Week Contribution Heatmap (112 days)
-      const heatmapEl = document.getElementById('heatmapContainer');
-      const tooltipEl = document.getElementById('heatmapTooltip');
-      const cells = [];
-      const totalDays = 16 * 7; // 112 days
-
-      for (let i = totalDays - 1; i >= 0; i--) {
-        const dStr = getLocalDateString(-i);
-        const info = dailyActivity[dStr];
-        let bgClass = 'bg-gh-bg border border-gh-border';
-        let label = `${dStr}: Rest day`;
-
-        if (info) {
-          if (info.guitar > 0 && info.workout > 0) {
-            bgClass = 'bg-gradient-to-br from-amber-400 to-emerald-400 border border-white/20';
-          } else if (info.guitar > 0) {
-            bgClass = 'bg-amber-500 border border-amber-400/50';
-          } else if (info.workout > 0) {
-            bgClass = 'bg-emerald-500 border border-emerald-400/50';
-          }
-          label = `${dStr} — ${info.details.join(' | ')}`;
-        }
-
-        cells.push(`
-          <div
-            onmouseenter="document.getElementById('heatmapTooltip').textContent = '${escapeJs(label)}'"
-            onclick="document.getElementById('heatmapTooltip').textContent = '${escapeJs(label)}'"
-            title="${escapeHtml(label)}"
-            class="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-[3px] ${bgClass} cursor-pointer hover:scale-125 transition-transform"
-          ></div>
-        `);
-      }
-      heatmapEl.innerHTML = cells.join('');
-
-      // Overview Guitar Snapshot (Top 3 tracks)
-      const songProgress = {};
-      appState.guitarLogs.forEach(g => {
-        if (!songProgress[g.song]) {
-          songProgress[g.song] = { song: g.song, best: g.currentBpm, target: g.targetBpm };
-        } else {
-          songProgress[g.song].best = Math.max(songProgress[g.song].best, g.currentBpm);
-          songProgress[g.song].target = g.targetBpm;
-        }
-      });
-      const topSongs = Object.values(songProgress).slice(0, 3);
-      const ovGuitarEl = document.getElementById('overview-guitar-list');
-      if (topSongs.length === 0) {
-        ovGuitarEl.innerHTML = `<p class="text-xs text-gh-muted">No tracks logged yet.</p>`;
-      } else {
-        ovGuitarEl.innerHTML = topSongs.map(s => {
-          const pct = Math.min(100, Math.round((s.best / s.target) * 100));
-          return `
-            <div class="p-3 rounded-xl bg-gh-bg border border-gh-border">
-              <div class="flex justify-between text-xs mb-1.5">
-                <span class="font-semibold text-white truncate">${escapeHtml(s.song)}</span>
-                <span class="font-mono text-amber-400">${s.best}/${s.target} BPM</span>
-              </div>
-              <div class="w-full h-1.5 rounded-full bg-gh-surface overflow-hidden">
-                <div class="h-full bg-amber-500 rounded-full" style="width: ${pct}%"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // Overview PR Snapshot (Top 3 exercises)
-      const exPrs = {};
-      appState.workoutLogs.forEach(w => {
-        const e1rm = calculateEpley1RM(w.weight, w.reps);
-        if (!exPrs[w.exercise] || e1rm > exPrs[w.exercise].e1rm) {
-          exPrs[w.exercise] = { exercise: w.exercise, e1rm, set: `${w.sets}×${w.reps} @ ${w.weight}kg` };
-        }
-      });
-      const topPrs = Object.values(exPrs).sort((a, b) => b.e1rm - a.e1rm).slice(0, 3);
-      const ovPrEl = document.getElementById('overview-pr-list');
-      if (topPrs.length === 0) {
-        ovPrEl.innerHTML = `<p class="text-xs text-gh-muted">No strength PRs logged yet.</p>`;
-      } else {
-        ovPrEl.innerHTML = topPrs.map(p => `
-          <div class="p-3 rounded-xl bg-gh-bg border border-gh-border flex items-center justify-between">
-            <div>
-              <div class="text-xs font-semibold text-white">${escapeHtml(p.exercise)}</div>
-              <div class="text-[11px] font-mono text-gh-muted">${p.set}</div>
-            </div>
-            <div class="text-right">
-              <span class="text-xs font-mono font-bold text-emerald-400">${p.e1rm.toFixed(1)} kg</span>
-              <div class="text-[10px] text-gh-muted">Est. 1RM</div>
-            </div>
-          </div>
         `).join('');
       }
 
-      // Unified Recent Activity Feed
-      const combined = [
-        ...appState.guitarLogs.map(g => ({
-          type: 'guitar',
-          date: g.date,
-          title: g.song,
-          meta: `${g.currentBpm}/${g.targetBpm} BPM · ${g.minutes} mins · ${g.focus}`,
-          notes: g.notes
-        })),
-        ...appState.workoutLogs.map(w => ({
-          type: 'workout',
-          date: w.date,
-          title: `${w.exercise} (${w.split})`,
-          meta: `${w.sets}×${w.reps} @ ${w.weight}kg · Est. 1RM: ${calculateEpley1RM(w.weight, w.reps).toFixed(1)}kg`,
-          notes: w.notes
-        }))
-      ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-
-      const feedEl = document.getElementById('unified-feed');
-      if (combined.length === 0) {
-        feedEl.innerHTML = `<p class="py-4 text-xs text-gh-muted">No activity recorded yet.</p>`;
+      const prs = {};
+      state.workoutLogs.forEach(w => {
+        const est = epley1RM(w.weight, w.reps);
+        if (!prs[w.exercise] || est > prs[w.exercise]) prs[w.exercise] = est;
+      });
+      const prEl = document.getElementById('pr-board');
+      const entries = Object.entries(prs).sort((a, b) => b[1] - a[1]);
+      if (entries.length === 0) {
+        prEl.innerHTML = '<p class="text-xs text-slate-500">No PRs yet.</p>';
       } else {
-        feedEl.innerHTML = combined.map(item => {
-          const isGuitar = item.type === 'guitar';
-          return `
-            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div class="flex items-start gap-3">
-                <span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${isGuitar ? 'bg-amber-500' : 'bg-emerald-500'}"></span>
-                <div>
-                  <div class="text-sm font-semibold text-white">${escapeHtml(item.title)}</div>
-                  <div class="text-xs font-mono ${isGuitar ? 'text-amber-400' : 'text-emerald-400'}">${escapeHtml(item.meta)}</div>
-                  ${item.notes ? `<div class="text-xs text-gh-muted mt-0.5">${escapeHtml(item.notes)}</div>` : ''}
-                </div>
-              </div>
-              <span class="text-xs font-mono text-gh-muted shrink-0">${item.date}</span>
-            </div>
-          `;
-        }).join('');
+        prEl.innerHTML = entries.map(([ex, val]) => `
+          <div class="flex items-center justify-between border-b border-slate-800/60 pb-1.5">
+            <span class="text-slate-300">${ex}</span>
+            <span class="text-emerald-400 font-semibold">${val} kg</span>
+          </div>
+        `).join('');
       }
     }
 
-    // Security / Escaping Helpers
-    function escapeHtml(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function escapeJs(str) {
-      if (!str) return '';
-      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
-
-    // Refresh all views
-    function refreshAllUI() {
+    function renderAll() {
       renderOverview();
-      renderPlanModule();
-      renderGuitarModule();
-      renderMusculationModule();
+      renderPlan();
+      renderGuitar();
+      renderMusculation();
     }
 
-    // Initialize Application on Load
-    window.addEventListener('DOMContentLoaded', () => {
-      const today = getLocalDateString(0);
-      document.getElementById('gDate').value = today;
-      document.getElementById('wDate').value = today;
-      document.getElementById('pDate').value = today;
-
-      loadState();
-      updateLiveCalc();
-      refreshAllUI();
-      switchTab('overview');
-    });
+    // Init
+    loadState();
+    ['plan-date', 'g-date', 'w-date'].forEach(id => { document.getElementById(id).value = todayISO(); });
+    renderAll();
   </script>
 </body>
 </html>
