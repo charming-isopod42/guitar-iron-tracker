@@ -19,12 +19,15 @@
         <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-emerald-500 flex items-center justify-center font-bold text-slate-950">G&amp;M</div>
         <div>
           <h1 class="text-lg font-bold tracking-tight">Guitar &amp; Musculation Tracker</h1>
-          <p class="text-xs text-slate-400">Local-first &bull; Zero backend &bull; Import JSON to restore</p>
+          <p class="text-xs text-slate-400">Local-first &bull; Separate JSONs &bull; XP Rewards</p>
         </div>
       </div>
       <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/40 text-indigo-300 text-xs font-semibold">
+          Lvl <span id="header-level">1</span> &bull; <span id="header-xp">0</span> XP
+        </span>
         <button onclick="openSyncModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium transition">
-          Sync / Backup JSON
+          Sync / Import JSON
         </button>
       </div>
     </div>
@@ -44,6 +47,23 @@
 
     <!-- OVERVIEW TAB -->
     <section id="view-overview" class="space-y-6">
+      <!-- XP Progress Bar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <p class="text-xs text-indigo-300 uppercase tracking-wider font-semibold">Gamification &bull; Overall Level <span id="xp-level">1</span></p>
+            <p class="text-sm text-slate-300 mt-0.5"><span id="xp-current">0</span> / <span id="xp-next">500</span> XP to Level <span id="xp-next-level">2</span></p>
+          </div>
+          <div class="text-right text-xs text-slate-400">
+            <span class="text-amber-400 font-semibold">Guitar: <span id="xp-guitar">0</span> XP</span> &bull;
+            <span class="text-emerald-400 font-semibold">Musculation: <span id="xp-musc">0</span> XP</span>
+          </div>
+        </div>
+        <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+          <div id="xp-bar" class="h-full bg-gradient-to-r from-amber-500 via-indigo-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
           <p class="text-xs text-slate-400 uppercase tracking-wider">Active Streak</p>
@@ -87,14 +107,15 @@
     <section id="view-plan" class="hidden space-y-6">
       <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
         <h2 class="text-sm font-semibold text-slate-200 mb-3">Add Planned Session</h2>
-        <form onsubmit="addPlan(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <form onsubmit="addPlan(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <select id="plan-type" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm">
             <option value="guitar">Guitar</option>
             <option value="musculation">Musculation</option>
           </select>
           <input id="plan-title" type="text" placeholder="Session / Song / Exercise" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
           <input id="plan-date" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-          <input id="plan-target" type="text" placeholder="Target (e.g. 160 BPM, 3x10 @ 60kg)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="plan-target" type="text" placeholder="Target (e.g. 160 BPM)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="plan-reward" type="number" min="0" value="100" placeholder="XP Reward" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
           <button type="submit" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-lg px-4 py-2 text-sm transition">Add Plan</button>
         </form>
       </div>
@@ -130,13 +151,14 @@
         <!-- Log Form -->
         <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5">
           <h2 class="text-sm font-semibold text-slate-200 mb-3">Log Guitar Practice</h2>
-          <form onsubmit="addGuitarLog(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <form onsubmit="addGuitarLog(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <input id="g-date" type="date" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
             <input id="g-song" type="text" placeholder="Song or Exercise" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
             <input id="g-bpm" type="number" placeholder="BPM" min="1" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
             <input id="g-mins" type="number" placeholder="Duration (minutes)" min="1" required class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-            <input id="g-notes" type="text" placeholder="Notes (optional)" class="sm:col-span-2 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-            <button type="submit" class="sm:col-span-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save Guitar Log</button>
+            <input id="g-reward" type="number" placeholder="XP Reward" min="0" value="100" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="g-notes" type="text" placeholder="Notes (optional)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <button type="submit" class="sm:col-span-2 lg:col-span-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save Guitar Log</button>
           </form>
         </div>
       </div>
@@ -151,6 +173,7 @@
               <th class="py-2 pr-3">Song / Exercise</th>
               <th class="py-2 pr-3">BPM</th>
               <th class="py-2 pr-3">Minutes</th>
+              <th class="py-2 pr-3">Reward</th>
               <th class="py-2 pr-3">Notes</th>
               <th class="py-2 text-right">Action</th>
             </tr>
@@ -177,8 +200,9 @@
             <input id="w-weight" type="number" step="0.5" placeholder="Weight (kg)" min="0" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
             <input id="w-reps" type="number" placeholder="Reps" min="1" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
             <input id="w-sets" type="number" placeholder="Sets" min="1" value="3" required oninput="update1RMPreview()" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-            <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span class="text-xs text-slate-400">Preview: Est. 1RM <strong id="preview-1rm" class="text-emerald-400">0 kg</strong> &bull; Volume <strong id="preview-vol" class="text-emerald-400">0 kg</strong></span>
+            <input id="w-reward" type="number" placeholder="XP Reward" min="0" value="150" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <div class="sm:col-span-2 lg:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="text-xs text-slate-400">Preview: Est. 1RM <strong id="preview-1rm" class="text-emerald-400">0 kg</strong> &bull; Vol <strong id="preview-vol" class="text-emerald-400">0 kg</strong></span>
               <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-5 py-2 rounded-lg text-sm transition">Save Workout Log</button>
             </div>
           </form>
@@ -209,6 +233,7 @@
               <th class="py-2 pr-3">Split</th>
               <th class="py-2 pr-3">Sets &times; Reps @ Weight</th>
               <th class="py-2 pr-3">Est. 1RM</th>
+              <th class="py-2 pr-3">Reward</th>
               <th class="py-2 text-right">Action</th>
             </tr>
           </thead>
@@ -218,26 +243,41 @@
     </section>
   </main>
 
-  <!-- SYNC / BACKUP MODAL -->
+  <!-- SYNC / IMPORT SEPARATE JSON MODAL -->
   <div id="sync-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold">Sync / Backup JSON</h3>
+        <h3 class="text-base font-bold">Sync / Separate JSON Backup</h3>
         <button onclick="closeSyncModal()" class="text-slate-400 hover:text-white">&times;</button>
       </div>
-      <p class="text-xs text-slate-400">Your data stays strictly in this browser's <code>localStorage</code>. Export a JSON file to back it up or import your separate <code>.json</code> file.</p>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="exportJson()" class="px-3 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-lg text-xs">Export .json</button>
-        <label class="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded-lg text-xs cursor-pointer">
-          Import .json <input type="file" accept=".json" onchange="importJsonFile(event)" class="hidden" />
-        </label>
-        <button onclick="copyJson()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs">Copy Raw JSON</button>
-        <button onclick="clearAllData()" class="px-3 py-2 bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-200 rounded-lg text-xs ml-auto">Clear All</button>
+      <p class="text-xs text-slate-400">Import or export <strong>guitar-data.json</strong> and <strong>musculation-data.json</strong> independently.</p>
+      
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Guitar JSON -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+          <p class="text-xs font-semibold text-amber-400 uppercase">Guitar JSON</p>
+          <div class="flex gap-2">
+            <button onclick="exportDomain('guitar')" class="flex-1 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold rounded text-xs">Export</button>
+            <label class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-center rounded text-xs cursor-pointer">
+              Import <input type="file" accept=".json" onchange="importDomainFile(event, 'guitar')" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <!-- Musculation JSON -->
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2">
+          <p class="text-xs font-semibold text-emerald-400 uppercase">Musculation JSON</p>
+          <div class="flex gap-2">
+            <button onclick="exportDomain('musculation')" class="flex-1 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded text-xs">Export</button>
+            <label class="flex-1 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-center rounded text-xs cursor-pointer">
+              Import <input type="file" accept=".json" onchange="importDomainFile(event, 'musculation')" class="hidden" />
+            </label>
+          </div>
+        </div>
       </div>
-      <textarea id="sync-textarea" rows="8" placeholder="Paste raw JSON here to import..." class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono"></textarea>
-      <div class="flex justify-end gap-2">
-        <button onclick="importRawJson()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-xs">Load from Textbox</button>
-        <button onclick="closeSyncModal()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs">Close</button>
+
+      <div class="flex justify-between items-center pt-2 border-t border-slate-800">
+        <button onclick="clearAllData()" class="px-3 py-1.5 bg-rose-950 hover:bg-rose-900 border border-rose-800 text-rose-200 rounded-lg text-xs">Clear All Data</button>
+        <button onclick="closeSyncModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs">Close</button>
       </div>
     </div>
   </div>
@@ -246,7 +286,7 @@
   <div id="done-modal" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-md w-full p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold">Confirm Done</h3>
+        <h3 class="text-base font-bold">Confirm Done &amp; Claim XP</h3>
         <button onclick="closeDoneModal()" class="text-slate-400 hover:text-white">&times;</button>
       </div>
       <p id="done-modal-title" class="text-sm font-medium text-amber-400"></p>
@@ -260,19 +300,23 @@
           <label class="text-xs text-slate-400">Reps<input id="done-w-reps" type="number" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" /></label>
           <label class="text-xs text-slate-400">Sets<input id="done-w-sets" type="number" value="3" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-2 text-sm text-white" /></label>
         </div>
+        <label class="block text-xs text-indigo-300">XP Reward Claimed
+          <input id="done-reward" type="number" min="0" class="mt-1 w-full bg-slate-950 border border-indigo-500/50 rounded-lg px-3 py-2 text-sm text-indigo-200 font-semibold" />
+        </label>
         <div class="flex gap-2">
           <button type="button" onclick="setEffort('Easy')" class="effort-btn flex-1 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs">Easy</button>
           <button type="button" onclick="setEffort('Solid')" class="effort-btn flex-1 py-1.5 rounded-lg border border-amber-500 bg-amber-500/20 text-amber-300 text-xs">Solid</button>
           <button type="button" onclick="setEffort('Hard')" class="effort-btn flex-1 py-1.5 rounded-lg border border-slate-700 bg-slate-800 text-xs">Hard</button>
         </div>
         <input id="done-notes" type="text" placeholder="Short note (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
-        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save &amp; Mark Done</button>
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2 rounded-lg text-sm transition">Save &amp; Claim XP</button>
       </form>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'gm_tracker_data_v1';
+    const STORAGE_KEY = 'gm_tracker_data_v2';
+    const XP_PER_LEVEL = 500;
     let state = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
     let activePlanId = null;
     let selectedEffort = 'Solid';
@@ -295,9 +339,7 @@
             plannedSessions: Array.isArray(parsed.plannedSessions) ? parsed.plannedSessions : []
           };
         }
-      } catch (e) {
-        console.error('Failed to load state', e);
-      }
+      } catch (e) { console.error('Load error', e); }
     }
 
     function saveState() {
@@ -333,10 +375,12 @@
         title: document.getElementById('plan-title').value.trim(),
         date: document.getElementById('plan-date').value,
         target: document.getElementById('plan-target').value.trim(),
+        reward: parseInt(document.getElementById('plan-reward').value) || 0,
         done: false
       });
       e.target.reset();
       document.getElementById('plan-date').value = todayISO();
+      document.getElementById('plan-reward').value = 100;
       saveState();
     }
 
@@ -353,6 +397,7 @@
       document.getElementById('done-modal-title').textContent = `${p.type === 'guitar' ? 'Guitar' : 'Musculation'}: ${p.title}` + (p.target ? ` (Target: ${p.target})` : '');
       document.getElementById('done-fields-guitar').classList.toggle('hidden', p.type !== 'guitar');
       document.getElementById('done-fields-musc').classList.toggle('hidden', p.type !== 'musculation');
+      document.getElementById('done-reward').value = p.reward != null ? p.reward : 100;
       document.getElementById('done-notes').value = '';
       if (p.type === 'guitar') {
         const m = (p.target || '').match(/\d+/);
@@ -386,6 +431,7 @@
       const p = state.plannedSessions.find(x => x.id === activePlanId);
       if (!p) return;
       p.done = true;
+      const reward = parseInt(document.getElementById('done-reward').value) || 0;
       const notes = [selectedEffort, document.getElementById('done-notes').value.trim()].filter(Boolean).join(' - ');
       if (p.type === 'guitar') {
         state.guitarLogs.unshift({
@@ -394,6 +440,7 @@
           song: p.title,
           bpm: parseInt(document.getElementById('done-g-bpm').value) || 0,
           minutes: parseInt(document.getElementById('done-g-mins').value) || 0,
+          reward,
           notes
         });
       } else {
@@ -405,6 +452,7 @@
           weight: parseFloat(document.getElementById('done-w-weight').value) || 0,
           reps: parseInt(document.getElementById('done-w-reps').value) || 0,
           sets: parseInt(document.getElementById('done-w-sets').value) || 1,
+          reward,
           notes
         });
       }
@@ -420,10 +468,12 @@
         song: document.getElementById('g-song').value.trim(),
         bpm: parseInt(document.getElementById('g-bpm').value) || 0,
         minutes: parseInt(document.getElementById('g-mins').value) || 0,
+        reward: parseInt(document.getElementById('g-reward').value) || 0,
         notes: document.getElementById('g-notes').value.trim()
       });
       e.target.reset();
       document.getElementById('g-date').value = todayISO();
+      document.getElementById('g-reward').value = 100;
       saveState();
     }
 
@@ -442,11 +492,13 @@
         weight: parseFloat(document.getElementById('w-weight').value) || 0,
         reps: parseInt(document.getElementById('w-reps').value) || 0,
         sets: parseInt(document.getElementById('w-sets').value) || 1,
+        reward: parseInt(document.getElementById('w-reward').value) || 0,
         notes: ''
       });
       e.target.reset();
       document.getElementById('w-date').value = todayISO();
       document.getElementById('w-sets').value = 3;
+      document.getElementById('w-reward').value = 150;
       update1RMPreview();
       saveState();
     }
@@ -497,50 +549,69 @@
       document.getElementById('metro-toggle').textContent = 'Start';
       for (let i = 0; i < 4; i++) document.getElementById('beat-' + i).className = 'w-4 h-4 rounded-full bg-slate-800 border border-slate-700';
     }
-    function toggleMetronome() {
-      if (metroTimer) stopMetronome(); else startMetronome();
-    }
+    function toggleMetronome() { if (metroTimer) stopMetronome(); else startMetronome(); }
 
-    // Sync / Backup
-    function openSyncModal() {
-      document.getElementById('sync-textarea').value = JSON.stringify(state, null, 2);
-      document.getElementById('sync-modal').classList.remove('hidden');
-    }
+    // Separate JSON Sync
+    function openSyncModal() { document.getElementById('sync-modal').classList.remove('hidden'); }
     function closeSyncModal() { document.getElementById('sync-modal').classList.add('hidden'); }
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+
+    function exportDomain(domain) {
+      let payload;
+      if (domain === 'guitar') {
+        const xp = state.guitarLogs.reduce((s, g) => s + (g.reward || 0), 0);
+        payload = {
+          domain: 'guitar',
+          meta: { currency: 'XP', totalXp: xp, level: 1 + Math.floor(xp / XP_PER_LEVEL), xpPerLevel: XP_PER_LEVEL },
+          guitarLogs: state.guitarLogs,
+          plannedSessions: state.plannedSessions.filter(p => p.type === 'guitar')
+        };
+      } else {
+        const xp = state.workoutLogs.reduce((s, w) => s + (w.reward || 0), 0);
+        payload = {
+          domain: 'musculation',
+          meta: { currency: 'XP', totalXp: xp, level: 1 + Math.floor(xp / XP_PER_LEVEL), xpPerLevel: XP_PER_LEVEL },
+          workoutLogs: state.workoutLogs,
+          plannedSessions: state.plannedSessions.filter(p => p.type === 'musculation')
+        };
+      }
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `tracker-backup-${todayISO()}.json`;
+      a.download = `${domain}-data-${todayISO()}.json`;
       a.click();
     }
-    function copyJson() {
-      navigator.clipboard.writeText(JSON.stringify(state, null, 2));
-      alert('JSON copied to clipboard.');
-    }
-    function applyImportedData(parsed) {
-      state = {
-        guitarLogs: Array.isArray(parsed.guitarLogs) ? parsed.guitarLogs : [],
-        workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
-        plannedSessions: Array.isArray(parsed.plannedSessions) ? parsed.plannedSessions : []
-      };
-      saveState();
-      closeSyncModal();
-    }
-    function importJsonFile(e) {
+
+    function importDomainFile(e, domain) {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        try { applyImportedData(JSON.parse(ev.target.result)); }
-        catch { alert('Invalid JSON file.'); }
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (domain === 'guitar') {
+            if (Array.isArray(parsed.guitarLogs)) state.guitarLogs = parsed.guitarLogs;
+            const otherPlans = state.plannedSessions.filter(p => p.type !== 'guitar');
+            const newPlans = Array.isArray(parsed.plannedSessions)
+              ? parsed.plannedSessions.map(p => ({ ...p, type: 'guitar' }))
+              : [];
+            state.plannedSessions = [...otherPlans, ...newPlans];
+          } else {
+            if (Array.isArray(parsed.workoutLogs)) state.workoutLogs = parsed.workoutLogs;
+            const otherPlans = state.plannedSessions.filter(p => p.type !== 'musculation');
+            const newPlans = Array.isArray(parsed.plannedSessions)
+              ? parsed.plannedSessions.map(p => ({ ...p, type: 'musculation' }))
+              : [];
+            state.plannedSessions = [...otherPlans, ...newPlans];
+          }
+          saveState();
+          alert(`Imported ${domain} JSON successfully!`);
+        } catch {
+          alert(`Invalid ${domain} JSON file.`);
+        }
       };
       reader.readAsText(file);
     }
-    function importRawJson() {
-      try { applyImportedData(JSON.parse(document.getElementById('sync-textarea').value)); }
-      catch { alert('Invalid JSON in textbox.'); }
-    }
+
     function clearAllData() {
       if (!confirm('Clear all local logs and plans?')) return;
       state = { guitarLogs: [], workoutLogs: [], plannedSessions: [] };
@@ -548,9 +619,24 @@
       closeSyncModal();
     }
 
-    // Rendering
+    // Render
     function renderOverview() {
-      const today = todayISO();
+      const guitarXp = state.guitarLogs.reduce((s, g) => s + (g.reward || 0), 0);
+      const muscXp = state.workoutLogs.reduce((s, w) => s + (w.reward || 0), 0);
+      const totalXp = guitarXp + muscXp;
+      const level = 1 + Math.floor(totalXp / XP_PER_LEVEL);
+      const xpInLevel = totalXp % XP_PER_LEVEL;
+
+      document.getElementById('header-level').textContent = level;
+      document.getElementById('header-xp').textContent = totalXp;
+      document.getElementById('xp-level').textContent = level;
+      document.getElementById('xp-current').textContent = xpInLevel;
+      document.getElementById('xp-next').textContent = XP_PER_LEVEL;
+      document.getElementById('xp-next-level').textContent = level + 1;
+      document.getElementById('xp-guitar').textContent = guitarXp;
+      document.getElementById('xp-musc').textContent = muscXp;
+      document.getElementById('xp-bar').style.width = ((xpInLevel / XP_PER_LEVEL) * 100) + '%';
+
       const sevenDaysAgo = new Date(); sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
       const cut = sevenDaysAgo.toISOString().split('T')[0];
 
@@ -562,13 +648,9 @@
       const activeDates = new Set([...state.guitarLogs.map(g => g.date), ...state.workoutLogs.map(w => w.date)]);
       let streak = 0;
       const d = new Date();
-      while (activeDates.has(d.toISOString().split('T')[0])) {
-        streak++;
-        d.setDate(d.getDate() - 1);
-      }
+      while (activeDates.has(d.toISOString().split('T')[0])) { streak++; d.setDate(d.getDate() - 1); }
       document.getElementById('stat-streak').textContent = streak;
 
-      // 16-week heatmap
       const grid = document.getElementById('heatmap-grid');
       grid.innerHTML = '';
       const gSet = new Set(state.guitarLogs.map(g => g.date));
@@ -590,12 +672,11 @@
         grid.appendChild(col);
       }
 
-      // Upcoming queue
       const pending = state.plannedSessions.filter(p => !p.done).sort((a, b) => a.date.localeCompare(b.date));
       document.getElementById('plan-badge').textContent = pending.length;
       const qEl = document.getElementById('overview-queue');
       if (pending.length === 0) {
-        qEl.innerHTML = '<p class="text-xs text-slate-400">No planned sessions yet. Add one in the Plan tab or import your JSON file via Sync / Backup.</p>';
+        qEl.innerHTML = '<p class="text-xs text-slate-400">No planned sessions yet. Import your separate JSON files via Sync / Import JSON.</p>';
       } else {
         qEl.innerHTML = pending.slice(0, 5).map(p => `
           <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2">
@@ -603,6 +684,7 @@
               <span class="text-[10px] px-1.5 py-0.5 rounded ${p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} uppercase font-semibold mr-2">${p.type}</span>
               <span class="text-sm font-medium">${p.title}</span>
               <span class="text-xs text-slate-400 ml-2">${p.date}${p.target ? ' &bull; ' + p.target : ''}</span>
+              <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">+${p.reward || 0} XP</span>
             </div>
             <button onclick="openDoneModal('${p.id}')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-md">Mark Done</button>
           </div>
@@ -618,8 +700,7 @@
         Today: pending.filter(p => p.date === today),
         Upcoming: pending.filter(p => p.date > today)
       };
-      const container = document.getElementById('plan-list');
-      container.innerHTML = Object.entries(groups).map(([label, items]) => `
+      document.getElementById('plan-list').innerHTML = Object.entries(groups).map(([label, items]) => `
         <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
           <h3 class="text-xs uppercase tracking-wider text-slate-400 mb-3">${label} (${items.length})</h3>
           ${items.length === 0 ? '<p class="text-xs text-slate-500">Empty</p>' : items.map(p => `
@@ -628,6 +709,7 @@
                 <span class="text-[10px] px-1.5 py-0.5 rounded ${p.type === 'guitar' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'} uppercase font-semibold mr-2">${p.type}</span>
                 <span class="text-sm font-medium">${p.title}</span>
                 <span class="text-xs text-slate-400 ml-2">${p.date}${p.target ? ' &bull; ' + p.target : ''}</span>
+                <span class="ml-2 text-[11px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold">+${p.reward || 0} XP</span>
               </div>
               <div class="flex gap-2">
                 <button onclick="openDoneModal('${p.id}')" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-md">Mark Done</button>
@@ -642,7 +724,7 @@
     function renderGuitar() {
       const tbody = document.getElementById('guitar-logs-body');
       if (state.guitarLogs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-xs text-slate-500">No guitar logs yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-xs text-slate-500">No guitar logs yet.</td></tr>';
         return;
       }
       tbody.innerHTML = state.guitarLogs.map(g => `
@@ -651,6 +733,7 @@
           <td class="py-2 pr-3 font-medium">${g.song}</td>
           <td class="py-2 pr-3 text-amber-400">${g.bpm}</td>
           <td class="py-2 pr-3">${g.minutes} min</td>
+          <td class="py-2 pr-3 text-indigo-300 font-semibold">+${g.reward || 0} XP</td>
           <td class="py-2 pr-3 text-slate-400 text-xs">${g.notes || ''}</td>
           <td class="py-2 text-right"><button onclick="deleteGuitarLog('${g.id}')" class="text-xs text-slate-500 hover:text-rose-400">Delete</button></td>
         </tr>
@@ -662,7 +745,7 @@
       const logs = filter === 'All' ? state.workoutLogs : state.workoutLogs.filter(w => w.split === filter);
       const tbody = document.getElementById('workout-logs-body');
       if (logs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-4 text-center text-xs text-slate-500">No workout logs yet.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-xs text-slate-500">No workout logs yet.</td></tr>';
       } else {
         tbody.innerHTML = logs.map(w => `
           <tr>
@@ -671,6 +754,7 @@
             <td class="py-2 pr-3 text-xs text-slate-300">${w.split}</td>
             <td class="py-2 pr-3">${w.sets} &times; ${w.reps} @ ${w.weight} kg</td>
             <td class="py-2 pr-3 text-emerald-400 font-medium">${epley1RM(w.weight, w.reps)} kg</td>
+            <td class="py-2 pr-3 text-indigo-300 font-semibold">+${w.reward || 0} XP</td>
             <td class="py-2 text-right"><button onclick="deleteWorkoutLog('${w.id}')" class="text-xs text-slate-500 hover:text-rose-400">Delete</button></td>
           </tr>
         `).join('');
@@ -683,16 +767,9 @@
       });
       const prEl = document.getElementById('pr-board');
       const entries = Object.entries(prs).sort((a, b) => b[1] - a[1]);
-      if (entries.length === 0) {
-        prEl.innerHTML = '<p class="text-xs text-slate-500">No PRs yet.</p>';
-      } else {
-        prEl.innerHTML = entries.map(([ex, val]) => `
-          <div class="flex items-center justify-between border-b border-slate-800/60 pb-1.5">
-            <span class="text-slate-300">${ex}</span>
-            <span class="text-emerald-400 font-semibold">${val} kg</span>
-          </div>
-        `).join('');
-      }
+      prEl.innerHTML = entries.length === 0
+        ? '<p class="text-xs text-slate-500">No PRs yet.</p>'
+        : entries.map(([ex, val]) => `<div class="flex items-center justify-between border-b border-slate-800/60 pb-1.5"><span class="text-slate-300">${ex}</span><span class="text-emerald-400 font-semibold">${val} kg</span></div>`).join('');
     }
 
     function renderAll() {
@@ -702,7 +779,6 @@
       renderMusculation();
     }
 
-    // Init
     loadState();
     ['plan-date', 'g-date', 'w-date'].forEach(id => { document.getElementById(id).value = todayISO(); });
     renderAll();
